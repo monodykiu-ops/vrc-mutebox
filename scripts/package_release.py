@@ -11,6 +11,7 @@ from vrc_mutebox.engine import VERSION
 
 INCLUDE_FILES = [
     "LICENSE",
+    "CHANGELOG.md",
     "README.md",
     "vrc_mutebox.py",
     "start_windows.bat",
@@ -19,6 +20,7 @@ INCLUDE_FILES = [
     "vrc_mutebox/osc.py",
     "vrc_mutebox/sensors.py",
     "vrc_mutebox/engine.py",
+    "vrc_mutebox/overlay.py",
     "vrc_mutebox/server.py",
     "web/index.html",
     "web/app.css",

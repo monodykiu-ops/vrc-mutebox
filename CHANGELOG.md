@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to **VRC-MuteBox** are documented in this file.
+
+## [2.0.0] - 2026-12-16
+
+### Added
+- **Native Zero-Dependency PC Desktop Floating Overlay (`vrc_mutebox/overlay.py`)**:
+  - **Always-on-Top Mini Status Pill**: Sleek translucent draggable dark capsule at the corner of the screen displaying your live VRChat overhead bubble text in real time (no mirror needed to check what's above your head!).
+  - **`Alt+Z` Spotlight Quick Chat Bar + Automatic Focus Return to VRChat**: Press `Alt+Z` (customizable) anytime inside PC VRChat to summon a bottom-center translucent typing bar with 1-click Kaomoji chips and `/chatbox/typing` sync; pressing `Enter` sends the bubble and **automatically hands keyboard & mouse focus straight back to `VRChat.exe`** so `WASD` movement continues uninterrupted.
+  - **`Alt+1` .. `Alt+8` In-Game Blind Quick Phrases & `Alt+M` / `Alt+K` Hotkeys**: Trigger favorite Mute phrases, toggle music/status rotation (`Alt+M`), or toggle AFK mode (`Alt+K`) via EAC-safe Win32 `RegisterHotKey` without opening any window.
+  - **Floating Control Drawer**: Expandable compact dark drawer anchored right under the status capsule to click/manage phrases, edit templates, adjust opacity, and change hotkeys — **completely eliminating the need to open a web browser**.
+- **Silent Windowless Windows Launcher (`start_windows.bat`)**:
+  - Uses `pyw -3` / `pythonw.exe` so double-clicking `start_windows.bat` leaves zero black CMD console windows on your taskbar (`--web` remains available as an optional CLI flag).
+
+## [1.0.1] - 2026-12-16
+
+### Fixed
+- Auto-detected Python 3.8+ via `py -3` when legacy Python 3.4 installations exist on `PATH`, enabled status ticker by default, and added CORS local bridge + mirror visibility guidance.
+
+## [1.0.0] - 2026-12-16
+
+### Added
+- Initial release with pure-stdlib OSC 1.0 UDP encoder/decoder, Win32 music player & privacy-safe foreground app sensors, priority chat hold + dual-line hybrid ticker, and Web UI simulator.

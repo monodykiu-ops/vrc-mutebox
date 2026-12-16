@@ -17,6 +17,13 @@ from vrc_mutebox.osc import (
     encode_osc_message,
     sanitize_vrc_chatbox_text,
 )
+from vrc_mutebox.overlay import (
+    MOD_ALT,
+    MOD_CONTROL,
+    MOD_SHIFT,
+    MuteBoxOverlayApp,
+    parse_hotkey_spec,
+)
 from vrc_mutebox.server import create_http_server
 
 
@@ -155,6 +162,64 @@ class TestEngineAndHTTPServer(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
             engine.stop()
+            recv_sock.close()
+
+
+class TestDesktopOverlay(unittest.TestCase):
+    def test_hotkey_spec_parser(self) -> None:
+        mods, vk = parse_hotkey_spec("Alt+Z")
+        self.assertEqual(mods, MOD_ALT)
+        self.assertEqual(vk, ord("Z"))
+
+        mods2, vk2 = parse_hotkey_spec("Ctrl+Shift+F8")
+        self.assertEqual(mods2, MOD_CONTROL | MOD_SHIFT)
+        self.assertEqual(vk2, 0x77)  # VK_F8
+
+        with self.assertRaises(ValueError):
+            parse_hotkey_spec("Alt+UnknownKey")
+
+    def test_overlay_lifecycle_and_chat_bar_submit(self) -> None:
+        import os
+        import sys
+
+        if sys.platform != "win32" and not os.environ.get("DISPLAY"):
+            self.skipTest("No GUI display available in headless CI")
+
+        recv_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        recv_sock.bind(("127.0.0.1", 0))
+        recv_sock.settimeout(2.0)
+        osc_port = recv_sock.getsockname()[1]
+
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        engine.update_config({"oscHost": "127.0.0.1", "oscPort": osc_port, "tickerEnabled": False})
+
+        app = MuteBoxOverlayApp(engine)
+        try:
+            app.show_chat_bar()
+            self.assertTrue(app._chat_open)
+            app.chat_var.set("悬浮窗极速发送测试 (≧▽≦)/")
+            app._on_chat_submit()
+            self.assertFalse(app._chat_open)
+
+            pkt, _ = recv_sock.recvfrom(2048)
+            # First packet may be /chatbox/typing True from chat_var trace; drain until /chatbox/input
+            addr, args = decode_osc_message(pkt)
+            while addr != "/chatbox/input":
+                pkt, _ = recv_sock.recvfrom(2048)
+                addr, args = decode_osc_message(pkt)
+
+            self.assertEqual(addr, "/chatbox/input")
+            self.assertEqual(args[0], "悬浮窗极速发送测试 (≧▽≦)/")
+
+            # Toggle drawer & switch settings tab
+            app.toggle_drawer()
+            self.assertTrue(app._drawer_open)
+            app._switch_tab("settings")
+            app._switch_tab("phrases")
+            app.toggle_drawer()
+            self.assertFalse(app._drawer_open)
+        finally:
+            app.quit()
             recv_sock.close()
 
 

@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 from .osc import VRCOSCClient, sanitize_vrc_chatbox_text
 from .sensors import detect_playing_music, detect_safe_foreground_status
 
-VERSION = "1.0.1"
+VERSION = "2.0.0"
 
 # Minimum seconds between /chatbox/input sends to respect VRChat's official spam filter
 MIN_OSC_INTERVAL_SEC = 1.65
@@ -48,6 +48,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "afkMessage": "💤 AFK 暂离挂机中（已离开 {afk_duration}）",
     "afkAvatarParam": "AFK",
     "syncAfkAvatarParam": False,
+    "chatHotkey": "Alt+Z",
+    "phraseHotkeysEnabled": True,
+    "overlayOpacity": 0.90,
+    "pillX": None,
+    "pillY": 28,
     "quickPhrases": DEFAULT_QUICK_PHRASES,
 }
 
