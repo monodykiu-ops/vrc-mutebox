@@ -41,7 +41,12 @@ def main() -> int:
             abs_p = os.path.join(root_dir, rel)
             if not os.path.isfile(abs_p):
                 raise FileNotFoundError(f"Missing required release file: {rel}")
-            zf.write(abs_p, arcname=f"vrc-mutebox/{rel}")
+            if rel.endswith(".bat"):
+                with open(abs_p, "rb") as bf:
+                    bat_bytes = bf.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                zf.writestr(f"vrc-mutebox/{rel}", bat_bytes)
+            else:
+                zf.write(abs_p, arcname=f"vrc-mutebox/{rel}")
             count += 1
 
     print(f"[OK] Packaged {count} files -> {zip_path}")

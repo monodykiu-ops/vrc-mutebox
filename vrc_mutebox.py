@@ -67,4 +67,20 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        import traceback
+
+        err_msg = traceback.format_exc()
+        try:
+            err_log = os.path.join(os.path.dirname(os.path.abspath(__file__)), "startup_error.log")
+            with open(err_log, "w", encoding="utf-8") as f:
+                f.write(err_msg)
+            if sys.platform == "win32":
+                import ctypes
+
+                ctypes.windll.user32.MessageBoxW(0, err_msg, "VRC-MuteBox Startup Error", 0x10)
+        except Exception:
+            pass
+        sys.exit(1)
