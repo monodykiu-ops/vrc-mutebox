@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 from .osc import VRCOSCClient, sanitize_vrc_chatbox_text
 from .sensors import detect_playing_music, detect_safe_foreground_status
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 # Minimum seconds between /chatbox/input sends to respect VRChat's official spam filter
 MIN_OSC_INTERVAL_SEC = 1.65
@@ -35,7 +35,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "notifySoundOnChat": True,
     "chatHoldSeconds": 12,
     "hybridOverlay": True,
-    "tickerEnabled": False,
+    "tickerEnabled": True,
     "tickerIntervalSeconds": 6,
     "templates": [
         "💬 {custom} | 🕒 {time}",

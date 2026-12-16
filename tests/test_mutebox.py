@@ -123,7 +123,12 @@ class TestEngineAndHTTPServer(unittest.TestCase):
             recv_sock.close()
 
     def test_http_rest_api_endpoints(self) -> None:
+        recv_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        recv_sock.bind(("127.0.0.1", 0))
+        osc_port = recv_sock.getsockname()[1]
+
         engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        engine.update_config({"oscHost": "127.0.0.1", "oscPort": osc_port})
         httpd = create_http_server(engine, bind_host="127.0.0.1", port=0)
         http_port = httpd.server_address[1]
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -145,11 +150,12 @@ class TestEngineAndHTTPServer(unittest.TestCase):
             )
             with urllib.request.urlopen(req, timeout=3) as resp2:
                 chat_res = json.loads(resp2.read().decode("utf-8"))
-                self.assertEqual(chat_res["runtime"]["currentBubble"], "测试 HTTP 发送")
+                self.assertIn("测试 HTTP 发送", chat_res["runtime"]["currentBubble"])
         finally:
             httpd.shutdown()
             httpd.server_close()
             engine.stop()
+            recv_sock.close()
 
 
 if __name__ == "__main__":

@@ -30,6 +30,7 @@
   ];
 
   let isLiveBackend = false;
+  let apiBase = '';
   let activeCategory = 'all';
   let typingDebounce = null;
   let simAfkStart = null;
@@ -140,14 +141,17 @@
   function renderUI(skipFormInputs) {
     const cfg = state.config;
     const rt = state.runtime;
+    const simBannerEl = document.getElementById('sim-banner');
 
     if (isLiveBackend) {
       connDotEl.className = 'dot live';
       connTextEl.textContent =
         '已连接本地 OSC 引擎 (udp://' + cfg.oscHost + ':' + cfg.oscPort + ')';
+      if (simBannerEl) simBannerEl.hidden = true;
     } else {
       connDotEl.className = 'dot sim';
-      connTextEl.textContent = '在线交互模拟器（本地运行 python vrc_mutebox.py 直连游戏）';
+      connTextEl.textContent = '在线交互模拟器（未连接本地后台）';
+      if (simBannerEl) simBannerEl.hidden = false;
     }
 
     oscTargetLabelEl.textContent = cfg.oscHost + ':' + cfg.oscPort;
@@ -300,7 +304,7 @@
 
   // --- API / Action Dispatchers ---
   async function apiPost(path, payload) {
-    const resp = await fetch(path, {
+    const resp = await fetch(apiBase + path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload || {})
@@ -470,6 +474,13 @@
 
   document.getElementById('btn-clear-bubble').addEventListener('click', clearBubble);
 
+  const btnTestBubbleEl = document.getElementById('btn-test-bubble');
+  if (btnTestBubbleEl) {
+    btnTestBubbleEl.addEventListener('click', function () {
+      sendChat('🎉 VRC-MuteBox OSC 连接成功！(≧▽≦)/', true);
+    });
+  }
+
   btnToggleAfkEl.addEventListener('click', function () {
     saveConfigPatch({ afkEnabled: !state.config.afkEnabled });
   });
@@ -531,20 +542,33 @@
     });
   });
 
+  // Probe either relative /api/state (when opened on localhost:7860) OR http://127.0.0.1:7860 (when opened from GitHub Pages / file://)
+  async function probeLiveBackend() {
+    const candidates = ['', 'http://127.0.0.1:7860'];
+    for (let i = 0; i < candidates.length; i++) {
+      const base = candidates[i];
+      if (base === '' && location.protocol === 'file:') continue;
+      try {
+        const resp = await fetch(base + '/api/state', { cache: 'no-store' });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.ok) {
+            apiBase = base;
+            isLiveBackend = true;
+            state = Object.assign(state, data);
+            return true;
+          }
+        }
+      } catch (_err) {
+        // Try next candidate
+      }
+    }
+    return false;
+  }
+
   // Boot & Live Sync Loop
   async function boot() {
-    try {
-      const resp = await fetch('/api/state', { cache: 'no-store' });
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && data.ok) {
-          isLiveBackend = true;
-          state = Object.assign(state, data);
-        }
-      }
-    } catch (_err) {
-      isLiveBackend = false;
-    }
+    await probeLiveBackend();
 
     if (!isLiveBackend) {
       try {
@@ -566,7 +590,7 @@
     setInterval(async function () {
       if (isLiveBackend) {
         try {
-          const resp = await fetch('/api/state', { cache: 'no-store' });
+          const resp = await fetch(apiBase + '/api/state', { cache: 'no-store' });
           if (resp.ok) {
             const data = await resp.json();
             if (data && data.ok) {
@@ -580,6 +604,12 @@
           // Ignore transient poll error
         }
       } else {
+        // Auto-upgrade to Live Mode as soon as user starts start_windows.bat!
+        const connected = await probeLiveBackend();
+        if (connected) {
+          renderUI(false);
+          return;
+        }
         if (state.runtime.chatHoldRemaining > 0) {
           state.runtime.chatHoldRemaining = Math.max(0, state.runtime.chatHoldRemaining - 1);
         }

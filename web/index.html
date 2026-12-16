@@ -24,6 +24,11 @@
       </div>
     </header>
 
+    <!-- Prominent Warning Banner when running in static Simulator Mode without local Python bridge -->
+    <div class="sim-banner" id="sim-banner" hidden>
+      ⚠️ <strong>当前尚未连接本地 OSC 后台服务</strong>（纯网页无法直接向 VRChat 发送 UDP 数据包）。请双击运行本地文件夹中的 <code>start_windows.bat</code> 启动后台，本页面将自动连接游戏！
+    </div>
+
     <!-- Main 2-Column Layout -->
     <div class="layout">
       <!-- Left Column: Live Overhead Bubble Stage + Mute Chat Composer + Quick Phrases -->
@@ -35,6 +40,7 @@
             <div class="stage-badges">
               <span class="mini-badge" id="hold-badge" hidden>聊天驻留中</span>
               <span class="mini-badge" id="char-gauge">0 / 144 字 · 1 / 9 行</span>
+              <button class="btn-test-bubble" id="btn-test-bubble" title="立即向 VRChat 发送一条带提示音的测试气泡">🧪 发送测试气泡</button>
               <button class="btn-clear-bubble" id="btn-clear-bubble" title="立即清空游戏内头顶气泡">清空头顶气泡</button>
             </div>
           </div>
@@ -56,6 +62,9 @@
               <div class="head"></div>
               <div class="nametag">Mute Player</div>
             </div>
+          </div>
+          <div class="mirror-tip">
+            💡 <strong>为什么看不到自己的气泡？</strong> VRChat 第一人称视角不会在屏幕正中间渲染你自己的头顶气泡——请站在<strong>世界镜子</strong>前，或按 <code>R</code> 打开圆盘菜单 → <strong>Options → Personal Mirror（随身镜）</strong>即可看到！
           </div>
         </section>
 
