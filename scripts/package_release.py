@@ -16,6 +16,7 @@ INCLUDE_FILES = [
     "vrc_mutebox.py",
     "start_windows.bat",
     "icons/logo.svg",
+    "icons/mutebox.ico",
     "vrc_mutebox/__init__.py",
     "vrc_mutebox/osc.py",
     "vrc_mutebox/sensors.py",

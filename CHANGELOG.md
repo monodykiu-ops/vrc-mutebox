@@ -2,6 +2,16 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.0.2] - 2026-12-16
+
+### Changed
+- Changed default Quick Chat Bar hotkey from `Alt+Z` back to **`Alt+Q`** to avoid conflicting with NVIDIA GeForce Experience / ShadowPlay In-Game Overlay (`Alt+Z`), and added native Windows `.ico` icon (`icons/mutebox.ico`).
+
+## [2.0.1] - 2026-12-16
+
+### Fixed
+- Rewrote `start_windows.bat` using pure 7-bit ASCII and strict `CRLF` line endings to eliminate `cmd.exe` CP936/UTF-8 byte-offset corruption on Chinese Windows.
+
 ## [2.0.0] - 2026-12-16
 
 ### Added

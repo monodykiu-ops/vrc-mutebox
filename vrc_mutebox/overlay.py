@@ -2,7 +2,7 @@
 VRC-MuteBox Desktop Floating Overlay (PC VRChat Edition)
 100% Zero-Dependency Native Tkinter + Win32 API Floating UI:
   1. Always-on-Top Mini Status Pill (shows live VRChat overhead bubble text)
-  2. Global Hotkey (default Alt+Z) Bottom-Center Quick Chat Bar with automatic focus return to VRChat
+  2. Global Hotkey (default Alt+Q) Bottom-Center Quick Chat Bar with automatic focus return to VRChat
   3. Compact Expandable Floating Control Drawer (quick phrases, toggles, templates & settings — no browser needed)
 """
 from __future__ import annotations
@@ -89,10 +89,10 @@ def enable_high_dpi() -> None:
 
 
 def parse_hotkey_spec(spec: str) -> Tuple[int, int]:
-    """Parses e.g. 'Alt+Z', 'Ctrl+Space', 'F8' into Win32 (modifiers, vk_code)."""
-    parts = [p.strip().upper() for p in (spec or "ALT+Z").split("+") if p.strip()]
+    """Parses e.g. 'Alt+Q', 'Ctrl+Space', 'F8' into Win32 (modifiers, vk_code)."""
+    parts = [p.strip().upper() for p in (spec or "ALT+Q").split("+") if p.strip()]
     mods = 0
-    vk = 0x5A  # Default 'Z'
+    vk = 0x51  # Default 'Q'
     for part in parts:
         if part in ("ALT", "MENU"):
             mods |= MOD_ALT
@@ -158,14 +158,14 @@ class GlobalHotkeyManager:
         self._thread: Optional[threading.Thread] = None
         self._ready = threading.Event()
         self._spec_lock = threading.Lock()
-        self._chat_hotkey_spec: str = "Alt+Z"
+        self._chat_hotkey_spec: str = "Alt+Q"
         self._phrase_hotkeys_enabled: bool = True
 
     def start(self, chat_hotkey: str, phrase_hotkeys: bool = True) -> None:
         if sys.platform != "win32":
             return
         with self._spec_lock:
-            self._chat_hotkey_spec = chat_hotkey or "Alt+Z"
+            self._chat_hotkey_spec = chat_hotkey or "Alt+Q"
             self._phrase_hotkeys_enabled = phrase_hotkeys
         self._thread = threading.Thread(target=self._run, name="Win32Hotkeys", daemon=True)
         self._thread.start()
@@ -175,7 +175,7 @@ class GlobalHotkeyManager:
         if sys.platform != "win32":
             return
         with self._spec_lock:
-            self._chat_hotkey_spec = chat_hotkey or "Alt+Z"
+            self._chat_hotkey_spec = chat_hotkey or "Alt+Q"
             self._phrase_hotkeys_enabled = phrase_hotkeys
         if self._thread_id:
             ctypes.windll.user32.PostThreadMessageW(self._thread_id, WM_RELOAD_HOTKEYS, 0, 0)
@@ -197,7 +197,7 @@ class GlobalHotkeyManager:
         try:
             mods, vk = parse_hotkey_spec(spec)
         except ValueError:
-            mods, vk = MOD_ALT, 0x5A
+            mods, vk = MOD_ALT, 0x51
 
         if user32.RegisterHotKey(None, HOTKEY_ID_CHAT, mods | MOD_NOREPEAT, vk):
             registered_ids.append(HOTKEY_ID_CHAT)
@@ -261,7 +261,7 @@ class MuteBoxOverlayApp:
 
         self.hotkeys = GlobalHotkeyManager(self._dispatch_hotkey_from_thread)
         self.hotkeys.start(
-            chat_hotkey=str(self.engine.config.get("chatHotkey", "Alt+Z")),
+            chat_hotkey=str(self.engine.config.get("chatHotkey", "Alt+Q")),
             phrase_hotkeys=bool(self.engine.config.get("phraseHotkeysEnabled", True)),
         )
 
@@ -337,7 +337,7 @@ class MuteBoxOverlayApp:
         self.btn_drawer_toggle.pack(side="right", padx=(4, 4))
         self.btn_drawer_toggle.bind("<Button-1>", lambda _e: self.toggle_drawer())
 
-        hk_label = str(self.engine.config.get("chatHotkey", "Alt+Z"))
+        hk_label = str(self.engine.config.get("chatHotkey", "Alt+Q"))
         self.btn_pill_chat = tk.Label(
             inner,
             text=f"💬 {hk_label}",
@@ -743,7 +743,7 @@ class MuteBoxOverlayApp:
         row_hk.pack(fill="x", pady=(2, 2))
         col_hk1 = tk.Frame(row_hk, bg=BG_DARK)
         col_hk1.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        self.ent_hotkey = make_field(col_hk1, "呼出打字快捷键 (如 Alt+Z / F8)")
+        self.ent_hotkey = make_field(col_hk1, "呼出打字快捷键 (如 Alt+Q / F8)")
 
         col_hk2 = tk.Frame(row_hk, bg=BG_DARK)
         col_hk2.pack(side="left", fill="x", expand=True)
@@ -933,7 +933,7 @@ class MuteBoxOverlayApp:
     def _populate_settings_form(self) -> None:
         cfg = self.engine.config
         for ent, val in (
-            (self.ent_hotkey, str(cfg.get("chatHotkey", "Alt+Z"))),
+            (self.ent_hotkey, str(cfg.get("chatHotkey", "Alt+Q"))),
             (self.ent_opacity, str(cfg.get("overlayOpacity", 0.90))),
             (self.ent_custom, str(cfg.get("customStatus", ""))),
             (self.ent_music, str(cfg.get("manualMusic", ""))),
@@ -949,11 +949,11 @@ class MuteBoxOverlayApp:
         self.var_hybrid.set(bool(cfg.get("hybridOverlay", True)))
 
     def _save_settings_form(self) -> None:
-        hk_raw = self.ent_hotkey.get().strip() or "Alt+Z"
+        hk_raw = self.ent_hotkey.get().strip() or "Alt+Q"
         try:
             parse_hotkey_spec(hk_raw)
         except ValueError as err:
-            messagebox.showwarning("快捷键格式错误", f"{err}\n示例格式: Alt+Z, Alt+Q, F8, Ctrl+Space")
+            messagebox.showwarning("快捷键格式错误", f"{err}\n示例格式: Alt+Q, F8, Ctrl+Space")
             return
 
         try:
@@ -1052,7 +1052,7 @@ class MuteBoxOverlayApp:
 
         bubble_one_line = (rt.get("currentBubble") or "").replace("\n", " · ").strip()
         if not bubble_one_line:
-            bubble_one_line = f"按 {cfg.get('chatHotkey', 'Alt+Z')} 极速打字上屏"
+            bubble_one_line = f"按 {cfg.get('chatHotkey', 'Alt+Q')} 极速打字上屏"
         if len(bubble_one_line) > 25:
             bubble_one_line = bubble_one_line[:24] + "…"
         self.pill_text.configure(text=bubble_one_line)
@@ -1121,7 +1121,7 @@ def run_overlay(engine: MuteBoxEngine) -> int:
         enable_high_dpi()
         tmp = tk.Tk()
         tmp.withdraw()
-        messagebox.showinfo("VRC-MuteBox 已在运行", "VRC-MuteBox 悬浮窗已经在屏幕右上角运行啦！\n直接按 Alt+Z 即可呼出打字条。")
+        messagebox.showinfo("VRC-MuteBox 已在运行", "VRC-MuteBox 悬浮窗已经在屏幕右上角运行啦！\n直接按 Alt+Q 即可呼出打字条。")
         tmp.destroy()
         return 0
 
