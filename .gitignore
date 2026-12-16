@@ -1,0 +1,9 @@
+dist/
+mutebox_config.json
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

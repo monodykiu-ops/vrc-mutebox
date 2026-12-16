@@ -1,0 +1,32 @@
+name: CI & Package Release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run OSC Protocol & HTTP Server Unit Tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build Portable Release Zip
+        run: python scripts/package_release.py
+
+      - name: Upload Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vrc-mutebox-portable
+          path: dist/*.zip

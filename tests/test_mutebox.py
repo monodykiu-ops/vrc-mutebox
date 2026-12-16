@@ -1,0 +1,156 @@
+"""
+Automated Unit & Integration Tests for VRC-MuteBox
+Run with: `python -m unittest discover -s tests -v` (zero external dependencies)
+"""
+from __future__ import annotations
+
+import json
+import socket
+import threading
+import unittest
+import urllib.request
+
+from vrc_mutebox.engine import MuteBoxEngine
+from vrc_mutebox.osc import (
+    VRCOSCClient,
+    decode_osc_message,
+    encode_osc_message,
+    sanitize_vrc_chatbox_text,
+)
+from vrc_mutebox.server import create_http_server
+
+
+class TestOSCProtocol(unittest.TestCase):
+    def test_four_byte_alignment_and_utf8_roundtrip(self) -> None:
+        samples = [
+            "",
+            "a",
+            "ab",
+            "abc",
+            "abcd",
+            "晚上好呀！(≧▽≦)/ ✨",
+            "🎵 YOASOBI - 群青 | 🕒 21:30",
+        ]
+        for s in samples:
+            pkt = encode_osc_message("/chatbox/input", [s, True, False])
+            self.assertEqual(len(pkt) % 4, 0, f"Packet length not 4-byte aligned for {s!r}")
+            addr, args = decode_osc_message(pkt)
+            self.assertEqual(addr, "/chatbox/input")
+            self.assertEqual(args, [s, True, False])
+
+    def test_numeric_and_boolean_avatar_parameters(self) -> None:
+        pkt_bool = encode_osc_message("/avatar/parameters/AFK", [True])
+        self.assertEqual(decode_osc_message(pkt_bool), ("/avatar/parameters/AFK", [True]))
+
+        pkt_int = encode_osc_message("/avatar/parameters/OutfitIndex", [3])
+        self.assertEqual(decode_osc_message(pkt_int), ("/avatar/parameters/OutfitIndex", [3]))
+
+        pkt_float = encode_osc_message("/avatar/parameters/HueShift", [0.75])
+        addr, args = decode_osc_message(pkt_float)
+        self.assertEqual(addr, "/avatar/parameters/HueShift")
+        self.assertAlmostEqual(float(args[0]), 0.75, places=5)
+
+    def test_vrchat_144_char_and_9_line_limits(self) -> None:
+        ten_lines = "\n".join(f"Line {i}" for i in range(1, 12))
+        clipped_lines = sanitize_vrc_chatbox_text(ten_lines)
+        self.assertEqual(len(clipped_lines.split("\n")), 9)
+
+        long_str = "喵" * 200
+        clipped_chars = sanitize_vrc_chatbox_text(long_str)
+        self.assertEqual(len(clipped_chars), 144)
+        self.assertTrue(clipped_chars.endswith("…"))
+
+    def test_real_udp_loopback_delivery(self) -> None:
+        recv_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        recv_sock.bind(("127.0.0.1", 0))
+        recv_sock.settimeout(2.0)
+        port = recv_sock.getsockname()[1]
+
+        client = VRCOSCClient("127.0.0.1", port)
+        try:
+            client.send_chatbox("你好 VRChat!", immediate=True, notify=True)
+            data, _ = recv_sock.recvfrom(2048)
+            self.assertEqual(
+                decode_osc_message(data),
+                ("/chatbox/input", ["你好 VRChat!", True, True]),
+            )
+
+            client.send_typing(True)
+            data2, _ = recv_sock.recvfrom(2048)
+            self.assertEqual(decode_osc_message(data2), ("/chatbox/typing", [True]))
+        finally:
+            client.close()
+            recv_sock.close()
+
+
+class TestEngineAndHTTPServer(unittest.TestCase):
+    def test_chat_priority_hold_and_hybrid_overlay(self) -> None:
+        recv_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        recv_sock.bind(("127.0.0.1", 0))
+        recv_sock.settimeout(2.0)
+        port = recv_sock.getsockname()[1]
+
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        engine.update_config(
+            {
+                "oscHost": "127.0.0.1",
+                "oscPort": port,
+                "tickerEnabled": True,
+                "hybridOverlay": True,
+                "manualMusic": "Aimer - 残響散歌",
+                "templates": ["🎵 {music}"],
+                "chatHoldSeconds": 10,
+            }
+        )
+        try:
+            res = engine.send_chat_message("可以拍张合照吗？📸", notify=True)
+            self.assertIn("可以拍张合照吗？📸\n🎵 Aimer - 残響散歌", res["sentText"])
+
+            raw_pkt, _ = recv_sock.recvfrom(2048)
+            addr, args = decode_osc_message(raw_pkt)
+            self.assertEqual(addr, "/chatbox/input")
+            self.assertEqual(args[2], True)  # Manual chat notifies sound
+
+            # Advance time by 7s -> ticker updates silently (notify=False) while keeping active chat on line 1!
+            t_future = engine.last_osc_send_ts + 7.0
+            ticked = engine.tick_once(now_ts=t_future)
+            self.assertIsNotNone(ticked)
+            raw_pkt2, _ = recv_sock.recvfrom(2048)
+            _, args2 = decode_osc_message(raw_pkt2)
+            self.assertEqual(args2[2], False)  # Background ticker MUST NOT spam sound!
+        finally:
+            engine.stop()
+            recv_sock.close()
+
+    def test_http_rest_api_endpoints(self) -> None:
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        httpd = create_http_server(engine, bind_host="127.0.0.1", port=0)
+        http_port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        base = f"http://127.0.0.1:{http_port}"
+        try:
+            # GET /api/state
+            with urllib.request.urlopen(base + "/api/state", timeout=3) as resp:
+                state = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(state["ok"])
+
+            # POST /api/chat
+            req = urllib.request.Request(
+                base + "/api/chat",
+                data=json.dumps({"text": "测试 HTTP 发送"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3) as resp2:
+                chat_res = json.loads(resp2.read().decode("utf-8"))
+                self.assertEqual(chat_res["runtime"]["currentBubble"], "测试 HTTP 发送")
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            engine.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()
