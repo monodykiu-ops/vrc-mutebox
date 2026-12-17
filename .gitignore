@@ -1,5 +1,8 @@
 dist/
+build/
+*.spec
 mutebox_config.json
+startup_error.log
 __pycache__/
 *.pyc
 .DS_Store

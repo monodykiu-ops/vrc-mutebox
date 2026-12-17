@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-VRC-MuteBox v2.0 CLI Entrypoint
-Defaults to the Zero-Dependency Native PC Floating Overlay (Alt+Z quick chat + floating status pill).
-Pass `--web` if you prefer the browser/LAN Web UI mode.
+VRC-MuteBox v2.1 CLI & Standalone Executable Entrypoint
+Compatible with both Python source execution and PyInstaller `--onefile --windowed` `.exe` builds.
 """
 from __future__ import annotations
 
@@ -11,7 +10,34 @@ import os
 import sys
 import webbrowser
 
+# Guard against None stdout/stderr in PyInstaller `--windowed` builds
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 from vrc_mutebox.engine import VERSION, MuteBoxEngine
+from vrc_mutebox.osc import decode_osc_message, encode_osc_message
+from vrc_mutebox.paths import get_resource_dir, get_user_data_dir
+
+
+def run_self_test() -> int:
+    """Smoke-test executed in CI on compiled `VRC-MuteBox.exe --self-test`."""
+    pkt = encode_osc_message("/chatbox/input", ["CI SelfTest (≧▽≦)/", True, False])
+    addr, args = decode_osc_message(pkt)
+    assert addr == "/chatbox/input" and args == ["CI SelfTest (≧▽≦)/", True, False]
+
+    res_dir = get_resource_dir()
+    assert os.path.isfile(os.path.join(res_dir, "icons", "mutebox.ico")), "Missing bundled mutebox.ico"
+    assert os.path.isfile(os.path.join(res_dir, "web", "index.html")), "Missing bundled web/index.html"
+
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.withdraw()
+    root.update_idletasks()
+    root.destroy()
+    return 0
 
 
 def main() -> int:
@@ -21,17 +47,21 @@ def main() -> int:
     parser.add_argument(
         "--web",
         action="store_true",
-        help="切换为旧版浏览器/手机局域网 Web 控制台模式（默认启动 PC 原生桌面悬浮窗）",
+        help="切换为浏览器/手机局域网 Web 控制台模式（默认启动 PC 原生桌面悬浮窗）",
     )
     parser.add_argument("--port", type=int, default=7860, help="--web 模式下的 HTTP 端口 (默认: 7860)")
     parser.add_argument("--lan", action="store_true", help="--web 模式下允许局域网手机访问")
     parser.add_argument("--osc-host", default="127.0.0.1", help="VRChat OSC 目标 IP (默认: 127.0.0.1)")
     parser.add_argument("--osc-port", type=int, default=9000, help="VRChat OSC 端口 (默认: 9000)")
     parser.add_argument("--no-browser", action="store_true", help="--web 模式下不自动打开浏览器")
+    parser.add_argument("--self-test", action="store_true", help="运行打包自检并立即退出 (CI 专用)")
     args = parser.parse_args()
 
-    root_dir = os.path.dirname(os.path.abspath(__file__))
-    config_path = os.path.join(root_dir, "mutebox_config.json")
+    if args.self_test:
+        return run_self_test()
+
+    user_dir = get_user_data_dir()
+    config_path = os.path.join(user_dir, "mutebox_config.json")
 
     engine = MuteBoxEngine(config_path=config_path, auto_start_thread=True)
     if args.osc_host != "127.0.0.1" or args.osc_port != 9000:
@@ -42,7 +72,6 @@ def main() -> int:
 
         return run_overlay(engine)
 
-    # Optional Web / LAN mode
     from vrc_mutebox.server import create_http_server, get_lan_ip
 
     bind_host = "0.0.0.0" if args.lan else "127.0.0.1"
@@ -74,7 +103,7 @@ if __name__ == "__main__":
 
         err_msg = traceback.format_exc()
         try:
-            err_log = os.path.join(os.path.dirname(os.path.abspath(__file__)), "startup_error.log")
+            err_log = os.path.join(get_user_data_dir(), "startup_error.log")
             with open(err_log, "w", encoding="utf-8") as f:
                 f.write(err_msg)
             if sys.platform == "win32":

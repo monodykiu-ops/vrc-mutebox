@@ -1,32 +1,65 @@
-name: CI & Package Release
+name: Build Windows EXE & Release
 
 on:
   push:
     branches: [main, master]
     tags: ['v*']
-  pull_request:
-    branches: [main, master]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: win-exe-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  test-and-pack:
-    runs-on: ubuntu-latest
+  build-windows-exe:
+    runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Setup Python 3.12 (x64)
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          architecture: 'x64'
 
-      - name: Run OSC Protocol & HTTP Server Unit Tests
+      - name: Run OSC, Hotkey & Overlay Unit Tests
         run: python -m unittest discover -s tests -v
 
-      - name: Build Portable Release Zip
-        run: python scripts/package_release.py
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
 
-      - name: Upload Release Artifact
+      - name: Package Python Source Archive & Compile Standalone VRC-MuteBox.exe
+        run: |
+          python scripts/package_release.py
+          python scripts/build_exe.py
+
+      - name: Upload Compiled VRC-MuteBox.exe Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vrc-mutebox-portable
-          path: dist/*.zip
+          name: VRC-MuteBox-Windows-x64
+          path: |
+            dist/VRC-MuteBox.exe
+            dist/VRC-MuteBox-Windows-x64.zip
+
+      - name: Attach VRC-MuteBox.exe to GitHub Release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        shell: pwsh
+        run: |
+          Write-Host "Attaching standalone Windows .exe to Release $env:RELEASE_TAG ..."
+          gh release view "$env:RELEASE_TAG" >$null 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$env:RELEASE_TAG" --generate-notes --title "VRC-MuteBox $env:RELEASE_TAG"
+          }
+          $srcZips = Get-ChildItem "dist/vrc-mutebox-v*.zip" | ForEach-Object { $_.FullName }
+          $assets = @("dist/VRC-MuteBox.exe", "dist/VRC-MuteBox-Windows-x64.zip") + $srcZips
+          gh release upload "$env:RELEASE_TAG" @assets --clobber
+          Write-Host "Successfully uploaded VRC-MuteBox.exe to Release $env:RELEASE_TAG!"

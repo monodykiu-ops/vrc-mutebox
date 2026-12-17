@@ -17,6 +17,7 @@ from tkinter import messagebox
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .engine import MuteBoxEngine
+from .paths import get_resource_dir
 
 # Win32 Constants
 MOD_ALT = 0x0001
@@ -244,6 +245,12 @@ class MuteBoxOverlayApp:
         self.root = tk.Tk()
         self.root.withdraw()
         self.root.title("VRC-MuteBox Overlay")
+        ico_path = os.path.join(get_resource_dir(), "icons", "mutebox.ico")
+        if sys.platform == "win32" and os.path.isfile(ico_path):
+            try:
+                self.root.iconbitmap(default=ico_path)
+            except Exception:
+                pass
 
         self._saved_game_hwnd: int = 0
         self._chat_open: bool = False

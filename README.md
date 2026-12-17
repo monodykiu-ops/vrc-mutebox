@@ -1,14 +1,14 @@
 <div align="center">
   <img src="icons/logo.svg" width="84" height="84" alt="VRC-MuteBox Logo" />
-  <h1>VRC-MuteBox <code>v2.0</code></h1>
-  <p><strong>专为 PC 桌面端 VRChat 打造的零依赖置顶悬浮窗 &amp; OSC 无麦党气泡状态盒</strong></p>
+  <h1>VRC-MuteBox <code>v2.1</code></h1>
+  <p><strong>专为 PC 桌面端 VRChat 打造的免安装置顶悬浮窗 &amp; OSC 无麦党气泡状态盒</strong></p>
   <p>
-    无需打开浏览器 · <code>Alt+Q</code> 游戏内秒呼出打字（回车自动切回 VRChat 焦点） · 右上角常驻迷你状态胶囊 · 零 pip 依赖
+    提供独立单文件 <code>VRC-MuteBox.exe</code>（无需安装 Python） · <code>Alt+Q</code> 游戏内秒呼出打字自动回游戏 · 右上角常驻状态胶囊
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v2.0.0-06b6d4?style=flat-square" alt="v2.0.0" />
-    <img src="https://img.shields.io/badge/Mode-Native%20PC%20Floating%20Overlay-2563eb?style=flat-square" alt="PC Floating Overlay" />
-    <img src="https://img.shields.io/badge/Dependencies-Zero%20(Pure%20Stdlib)-10b981?style=flat-square" alt="Zero Dependencies" />
+    <a href="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml"><img src="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml/badge.svg" alt="Build Windows EXE" /></a>
+    <img src="https://img.shields.io/badge/Version-v2.1.0-06b6d4?style=flat-square" alt="v2.1.0" />
+    <img src="https://img.shields.io/badge/Windows-Standalone%20.EXE-2563eb?style=flat-square" alt="Standalone EXE" />
     <img src="https://img.shields.io/badge/VRChat-Official%20OSC%20%26%20EAC%20Safe-8b5cf6?style=flat-square" alt="EAC Safe" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
   </p>
@@ -58,11 +58,13 @@
 
 1. **在 VRChat 游戏内开启 OSC**：
    按 `R` 打开圆盘菜单（Action Menu） → **Options** → **OSC** → 开启 **Enabled**。
-   *(注：VRChat 建议保持默认的无边框窗口化 Borderless 模式，以便置顶悬浮窗正常覆盖在游戏画面上方；游戏内第一人称想看自己头顶的气泡可照镜子或开随身镜，平时直接看右上角悬浮胶囊即可！)*
-2. **下载并启动**：
-   - 从 [Releases](https://github.com/monodykiu-ops/vrc-mutebox/releases) 下载最新 **`vrc-mutebox-v2.0.0.zip`** 解压。
-   - 双击 **`start_windows.bat`** → 屏幕右上角出现半透明状态胶囊即代表启动成功！
-   - 进游戏按 **`Alt + Q`** 即可开始极速打字互动。
+   *(注：VRChat 建议保持默认的无边框窗口化 Borderless 模式，以便置顶悬浮窗正常覆盖在游戏画面上方。)*
+2. **下载即用（两种方式任选）**：
+   - **方式一：免安装独立单文件版（推荐普通玩家 ⭐，无需安装 Python）**
+     前往 [Releases 页面](https://github.com/monodykiu-ops/vrc-mutebox/releases/latest) 直接下载 **`VRC-MuteBox.exe`**（或 `VRC-MuteBox-Windows-x64.zip`），**双击 `VRC-MuteBox.exe`** → 屏幕右上角出现半透明状态胶囊即代表启动成功！（所有自定义短语与设置会自动保存在 `.exe` 同目录下的 `mutebox_config.json`，纯绿色无残留）。
+   - **方式二：Python 源码运行（适合开发者）**
+     克隆本仓库或下载源码包，直接双击 **`start_windows.bat`**（或运行 `python vrc_mutebox.py`）。
+3. 进游戏按 **`Alt + Q`** 即可开始极速打字互动！
 
 ---
 

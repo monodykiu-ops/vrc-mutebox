@@ -2,6 +2,14 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.1.0] - 2026-12-17
+
+### Added
+- **Standalone Zero-Python Windows `.exe` Automated Cloud Build (`VRC-MuteBox.exe`)**:
+  - Added `vrc_mutebox/paths.py` separating bundled PyInstaller `_MEIPASS` resources from portable writable user data (`mutebox_config.json` saved alongside `VRC-MuteBox.exe`, with `%APPDATA%\VRC-MuteBox` fallback).
+  - Added `scripts/build_exe.py` with automatic Windows PE `VSVersionInfo` metadata injection, embedded `mutebox.ico` icon, and post-compile `VRC-MuteBox.exe --self-test` binary verification.
+  - Upgraded `.github/workflows/ci.yml` to run on `windows-latest`, automatically compile `VRC-MuteBox.exe` & `VRC-MuteBox-Windows-x64.zip`, and attach them directly to GitHub Releases.
+
 ## [2.0.2] - 2026-12-16
 
 ### Changed

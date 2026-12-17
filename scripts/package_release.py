@@ -18,6 +18,7 @@ INCLUDE_FILES = [
     "icons/logo.svg",
     "icons/mutebox.ico",
     "vrc_mutebox/__init__.py",
+    "vrc_mutebox/paths.py",
     "vrc_mutebox/osc.py",
     "vrc_mutebox/sensors.py",
     "vrc_mutebox/engine.py",

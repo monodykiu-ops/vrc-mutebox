@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
 from .engine import MuteBoxEngine
+from .paths import get_resource_dir
 
 
 def get_lan_ip() -> str:
@@ -34,7 +35,7 @@ def create_http_server(
     port: int = 7860,
     web_dir: Optional[str] = None,
 ) -> ThreadingHTTPServer:
-    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root_dir = get_resource_dir()
     static_dir = os.path.abspath(web_dir or os.path.join(root_dir, "web"))
 
     class MuteBoxHandler(BaseHTTPRequestHandler):
