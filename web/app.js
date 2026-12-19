@@ -214,6 +214,24 @@
     if (changed('logs', state.oscLogs)) renderLogs();
   }
 
+  const editor = document.getElementById('phrase-editor');
+  const editForm = editor.querySelector('form');
+  editForm.querySelector('button[type=button]').onclick = () => editor.close();
+  editForm.onsubmit = async (event) => {
+    event.preventDefault();
+    const label = editForm.elements.label.value.trim();
+    const text = editForm.elements.text.value.trim();
+    if (!label || !text) return alert('名称和内容不能为空');
+    const next = state.config.quickPhrases.map(item =>
+      item.id === editor.dataset.id ? { ...item, label, text } : item);
+    try {
+      await saveConfigPatch({ quickPhrases: next });
+      editor.close();
+    } catch (err) {
+      alert('保存失败，请检查连接后重试');
+    }
+  };
+
   function renderPhrases() {
     const list = state.config.quickPhrases || [];
     if (!changed('phrases', [activeCategory, list])) return;
@@ -226,11 +244,18 @@
       const card = document.createElement('div');
       card.className = 'phrase-card';
       card.innerHTML =
-        '<div class="phrase-title"></div><div class="phrase-body"></div><button class="phrase-del" title="删除">✕</button>';
+        '<div class="phrase-title"></div><div class="phrase-body"></div><button type="button" class="phrase-edit">编辑</button><button class="phrase-del" title="删除">✕</button>';
       card.querySelector('.phrase-title').textContent = item.label;
       card.querySelector('.phrase-body').textContent = item.text;
 
       card.addEventListener('click', function (ev) {
+        if (ev.target.classList.contains('phrase-edit')) {
+          editor.dataset.id = item.id;
+          editForm.elements.label.value = item.label;
+          editForm.elements.text.value = item.text;
+          editor.showModal();
+          return;
+        }
         if (ev.target.classList.contains('phrase-del')) {
           ev.stopPropagation();
           deletePhrase(item.id);

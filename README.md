@@ -1,13 +1,13 @@
 <div align="center">
   <img src="icons/logo.svg" width="84" height="84" alt="VRC-MuteBox Logo" />
-  <h1>VRC-MuteBox <code>v2.1.1</code></h1>
+  <h1>VRC-MuteBox <code>v2.1.2</code></h1>
   <p><strong>专为 PC 桌面端 VRChat 打造的免安装置顶悬浮窗 &amp; OSC 无麦党气泡状态盒</strong></p>
   <p>
     提供独立单文件 <code>VRC-MuteBox.exe</code>（无需安装 Python） · <code>Alt+Q</code> 游戏内秒呼出打字自动回游戏 · 右上角常驻状态胶囊
   </p>
   <p>
     <a href="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml"><img src="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml/badge.svg" alt="Build Windows EXE" /></a>
-    <img src="https://img.shields.io/badge/Version-v2.1.1-06b6d4?style=flat-square" alt="v2.1.1" />
+    <img src="https://img.shields.io/badge/Version-v2.1.2-06b6d4?style=flat-square" alt="v2.1.2" />
     <img src="https://img.shields.io/badge/Windows-Standalone%20.EXE-2563eb?style=flat-square" alt="Standalone EXE" />
     <img src="https://img.shields.io/badge/VRChat-Official%20OSC%20%26%20EAC%20Safe-8b5cf6?style=flat-square" alt="EAC Safe" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
@@ -15,6 +15,12 @@
 </div>
 
 ---
+
+## v2.1.2 快捷短语 DIY 编辑
+
+在桌面端打开 **⚙ 面板 → 快捷短语**，或进入网页端的快捷短语区。点击短语右上角的 **编辑**，修改按钮名称和发送内容，再点 **保存**。点击 **取消** 或按 Esc 可放弃修改。
+
+编辑不会发送消息，也不会改变短语的分类、位置或快捷键。例如，修改第 3 条短语后，仍用 **Alt+3** 发送新内容。
 
 ## v2.1.1 性能优化
 
@@ -25,15 +31,15 @@
 
 升级前请退出旧版，将新版 EXE 放到原目录，保留 `mutebox_config.json` 即可沿用短语和设置。
 
-## 为什么做 VRC-MuteBox v2.1.1（桌面置顶悬浮窗版）？
+## 为什么做 VRC-MuteBox v2.1.2（桌面置顶悬浮窗版）？
 
 在用 **PC 键鼠模式游玩 VRChat** 时，鼠标默认被游戏锁定用于转动视角：如果每次发气泡、切歌名或改状态都要 `Alt+Tab` 切出去打开浏览器网页，操作非常割裂。
 
-**VRC-MuteBox v2.1.1** 彻底告别网页切换，采用 **100% Python 标准库（`Tkinter` + `Win32 API`）** 打造了一套**双态原生置顶悬浮窗**：
+**VRC-MuteBox v2.1.2** 彻底告别网页切换，采用 **100% Python 标准库（`Tkinter` + `Win32 API`）** 打造了一套**双态原生置顶悬浮窗**：
 
 1. **右上角常驻「迷你状态胶囊」**：平时只在屏幕角落悬浮一条半透明深色小胶囊，实时显示你当前头顶正在展示的气泡文字（不用找镜子也能随时用余光确认头顶状态！支持任意拖拽保存位置）。
 2. **`Alt + Q` 极速呼出打字 → 回车自动归还游戏焦点**：在 VRChat 走路时随时按 **`Alt + Q`** → 屏幕正下方弹出半透明输入条并自动聚焦 → 敲字时游戏内头顶同步浮现 `• • •` 输入动画 → **按下 `Enter` 发送的瞬间，输入条自动隐藏并把鼠标键盘焦点无缝归还给 VRChat**，`WASD` 继续走路毫不卡顿！
-3. **免网页「悬浮控制抽屉」**：点击胶囊上的 **`⚙ 面板`** 即可原地展开置顶小面板，直接点按/增删快捷短语、插入颜文字、开关音乐轮播与 AFK、修改签名模板与透明度。
+3. **免网页「悬浮控制抽屉」**：点击胶囊上的 **`⚙ 面板`** 即可原地展开置顶小面板，直接发送、添加、编辑或删除快捷短语、插入颜文字、开关音乐轮播与 AFK、修改签名模板与透明度。
 
 ---
 
@@ -99,7 +105,7 @@ vrc-mutebox/
 ## 开发与测试
 
 ```bash
-# 运行全部 11 项测试，包括后台检测、播放器缓存与输入提示测试
+# 运行全部 12 项测试，包括短语编辑与快捷键保留、后台检测、播放器缓存与输入提示测试
 python -m unittest discover -s tests -v
 
 # 打包便携版发布压缩包到 dist/

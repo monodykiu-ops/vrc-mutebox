@@ -113,6 +113,17 @@
 
           <div class="phrase-grid" id="phrase-grid"></div>
 
+          <dialog id="phrase-editor" aria-label="编辑快捷短语">
+            <form>
+              <strong>编辑快捷短语</strong>
+              <label>按钮名称<input name="label" required pattern=".*\S.*"></label>
+              <label>发送内容<textarea name="text" rows="3" required></textarea></label>
+              <div>
+                <button type="button" class="btn-secondary">取消</button>
+                <button type="submit" class="btn-secondary">保存</button>
+              </div>
+            </form>
+          </dialog>
           <form class="add-phrase-form" id="add-phrase-form">
             <select id="np-cat">
               <option value="打招呼">打招呼</option>

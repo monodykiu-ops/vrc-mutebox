@@ -507,6 +507,8 @@ select:focus {
   transform: translateY(-1px);
 }
 .phrase-title {
+  padding-right: 64px;
+  overflow-wrap: anywhere;
   font-size: 12.5px;
   font-weight: 700;
   color: #e0f2fe;
@@ -701,3 +703,28 @@ code {
   text-align: center;
   padding: 10px;
 }
+
+.phrase-edit {
+  position: absolute;
+  top: 5px;
+  right: 31px;
+  border: none;
+  background: transparent;
+  color: var(--cyan-light);
+  cursor: pointer;
+  padding: 3px;
+  font-size: 12px;
+}
+#phrase-editor {
+  margin: auto;
+  width: min(390px, 90vw);
+  background: #111827;
+  color: #e0f2fe;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 20px;
+}
+#phrase-editor::backdrop { background: rgba(0,0,0,.55); }
+#phrase-editor form, #phrase-editor label { display: grid; gap: 10px; }
+#phrase-editor form { gap: 16px; }
+#phrase-editor form div { text-align: right; }

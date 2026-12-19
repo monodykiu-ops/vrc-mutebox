@@ -2,6 +2,13 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.1.2] - 2026-12-19
+
+### Added
+- Edit a quick phrase’s label and message directly in the Windows overlay or Web panel. Save changes in place or cancel without sending a message.
+- Preserve the phrase ID, category, list position and Alt+1 through Alt+8 assignments. Existing configuration files need no migration.
+- Added a desktop regression test covering cancellation, saving, hotkey dispatch and reloading the saved phrase.
+
 ## [2.1.1] - 2026-12-19
 
 ### Changed

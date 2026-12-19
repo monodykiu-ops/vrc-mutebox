@@ -178,6 +178,45 @@ class TestDesktopOverlay(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_hotkey_spec("Alt+UnknownKey")
 
+    def test_edit_phrase_keeps_hotkey_and_persists(self):
+        import tempfile
+        import tkinter as tk
+        import sys
+        from unittest.mock import Mock
+        from vrc_mutebox.overlay import HOTKEY_ID_PHRASE_BASE
+
+        if sys.platform != "win32":
+            self.skipTest("Windows desktop")
+        with tempfile.TemporaryDirectory() as folder:
+            path = folder + "/config.json"
+            engine = MuteBoxEngine(path, auto_start_thread=False)
+            engine.send_chat_message = Mock()
+            app = MuteBoxOverlayApp(engine)
+            try:
+                app.toggle_drawer()
+                app.root.update()
+                original = engine.config["quickPhrases"][2].copy()
+                for action in ("取消", "保存"):
+                    card = app.phrases_container.winfo_children()[2]
+                    edit = next(w for w in card.winfo_children() if w.cget("text") == "编辑")
+                    edit.event_generate("<Button-1>")
+                    app.root.update()
+                    dialog = app.root.grab_current()
+                    fields = [w for w in dialog.winfo_children() if isinstance(w, tk.Entry)]
+                    self.assertEqual(fields[1].get(), original["text"])
+                    fields[1].delete(0, tk.END)
+                    fields[1].insert(0, "修改后的短语")
+                    next(w for w in dialog.winfo_children()
+                         if isinstance(w, tk.Button) and w.cget("text") == action).invoke()
+                engine.send_chat_message.assert_not_called()
+                app._handle_hotkey(HOTKEY_ID_PHRASE_BASE + 3)
+                engine.send_chat_message.assert_called_once_with("修改后的短语", immediate=True)
+                loaded = MuteBoxEngine(path, auto_start_thread=False)
+                self.addCleanup(loaded.stop)
+                self.assertEqual(loaded.config["quickPhrases"][2], dict(original, text="修改后的短语"))
+            finally:
+                app.quit()
+
     def test_overlay_lifecycle_and_chat_bar_submit(self) -> None:
         import os
         import sys

@@ -882,7 +882,7 @@ class MuteBoxOverlayApp:
                 highlightbackground=BORDER_SUBTLE,
             )
             cell.grid(row=row, column=col, sticky="nsew", padx=3, pady=3)
-            self.phrases_container.grid_columnconfigure(col, weight=1)
+            self.phrases_container.grid_columnconfigure(col, weight=1, uniform="phrases")
 
             hk_prefix = f"[{idx + 1}] " if idx < 8 else ""
             title_lbl = tk.Label(
@@ -894,7 +894,7 @@ class MuteBoxOverlayApp:
                 font=("Microsoft YaHei UI", 8, "bold"),
                 cursor="hand2",
             )
-            title_lbl.pack(fill="x")
+            title_lbl.pack(fill="x", padx=(0, 56))
 
             sub_txt = item.get("text", "")
             short_sub = sub_txt if len(sub_txt) <= 18 else sub_txt[:17] + "…"
@@ -918,12 +918,55 @@ class MuteBoxOverlayApp:
                 cursor="hand2",
             )
             del_btn.place(relx=1.0, rely=0.0, anchor="ne")
+            edit_btn = tk.Label(cell, text="编辑", fg=ACCENT_CYAN, bg=BG_BTN,
+                                font=("Microsoft YaHei UI", 8), cursor="hand2")
+            edit_btn.place(relx=1.0, x=-20, rely=0.0, anchor="ne")
+            edit_btn.bind("<Button-1>", lambda _e, i=idx: self._edit_phrase(i))
 
             pid = item.get("id", "")
             msg_text = item.get("text", "")
             for w in (cell, title_lbl, body_lbl):
                 w.bind("<Button-1>", lambda _e, m=msg_text: self.engine.send_chat_message(m))
             del_btn.bind("<Button-1>", lambda _e, i=pid: self._delete_phrase(i))
+
+    def _edit_phrase(self, index: int) -> None:
+        original = self.engine.config["quickPhrases"][index]
+        dialog = tk.Toplevel(self.drawer_win, bg=BG_DARK, padx=16, pady=12)
+        dialog.title("编辑快捷短语" + (f" · Alt+{index + 1}" if index < 8 else ""))
+        dialog.transient(self.drawer_win)
+        dialog.attributes("-topmost", True)
+        fields = []
+        for caption, key in (("按钮名称", "label"), ("发送内容", "text")):
+            tk.Label(dialog, text=caption, fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w")
+            field = tk.Entry(dialog, width=40, bg=BG_INPUT, fg=TEXT_MAIN,
+                             insertbackground=ACCENT_CYAN, font=("Microsoft YaHei UI", 10))
+            field.insert(0, original[key])
+            field.pack(fill="x", ipady=5, pady=(4, 10))
+            fields.append(field)
+
+        def save():
+            label, text = (field.get().strip() for field in fields)
+            if not label or not text:
+                messagebox.showwarning("编辑快捷短语", "名称和内容不能为空", parent=dialog)
+                return
+            phrases = list(self.engine.config["quickPhrases"])
+            phrases[index] = dict(original, label=label, text=text)
+            self.engine.update_config({"quickPhrases": phrases})
+            self._rebuild_phrase_buttons()
+            dialog.destroy()
+
+        tk.Button(dialog, text="保存", command=save, bg=ACCENT_BLUE, fg="white",
+                  width=9).pack(side="right")
+        tk.Button(dialog, text="取消", command=dialog.destroy, bg=BG_BTN,
+                  fg=TEXT_MAIN, width=9).pack(side="right", padx=8)
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        dialog.bind("<Return>", lambda _: save())
+        dialog.update_idletasks()
+        x = max(0, min(self.drawer_win.winfo_x(), self._screen_w - dialog.winfo_reqwidth() - 16))
+        y = max(30, min(self.drawer_win.winfo_y(), self._screen_h - dialog.winfo_reqheight() - 50))
+        dialog.geometry(f"+{x}+{y}")
+        dialog.grab_set()
+        fields[0].focus_force()
 
     def _add_phrase(self) -> None:
         lbl = self.new_p_label.get().strip()
