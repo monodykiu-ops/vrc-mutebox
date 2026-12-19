@@ -138,70 +138,85 @@
     cfgAfkParamEl.value = cfg.afkAvatarParam || 'AFK';
   }
 
+  const rendered = new Map();
+  function changed(key, value) {
+    const signature = JSON.stringify(value);
+    if (rendered.get(key) === signature) return false;
+    rendered.set(key, signature);
+    return true;
+  }
+
   function renderUI(skipFormInputs) {
     const cfg = state.config;
     const rt = state.runtime;
     const simBannerEl = document.getElementById('sim-banner');
 
-    if (isLiveBackend) {
-      connDotEl.className = 'dot live';
-      connTextEl.textContent =
-        '已连接本地 OSC 引擎 (udp://' + cfg.oscHost + ':' + cfg.oscPort + ')';
-      if (simBannerEl) simBannerEl.hidden = true;
-    } else {
-      connDotEl.className = 'dot sim';
-      connTextEl.textContent = '在线交互模拟器（未连接本地后台）';
-      if (simBannerEl) simBannerEl.hidden = false;
+    if (changed('status', [isLiveBackend, cfg.oscHost, cfg.oscPort, cfg.manualMusic,
+      cfg.afkEnabled, cfg.tickerEnabled, rt.detectedFocus, rt.detectedMusic,
+      rt.currentBubble, rt.isTyping, Math.ceil(rt.chatHoldRemaining || 0)])) {
+      if (isLiveBackend) {
+        connDotEl.className = 'dot live';
+        connTextEl.textContent =
+          '已连接本地 OSC 引擎 (udp://' + cfg.oscHost + ':' + cfg.oscPort + ')';
+        if (simBannerEl) simBannerEl.hidden = true;
+      } else {
+        connDotEl.className = 'dot sim';
+        connTextEl.textContent = '在线交互模拟器（未连接本地后台）';
+        if (simBannerEl) simBannerEl.hidden = false;
+      }
+
+      oscTargetLabelEl.textContent = cfg.oscHost + ':' + cfg.oscPort;
+      focusSensorLabelEl.textContent = rt.detectedFocus || '🥽 VRChat 在线';
+      musicSensorPillEl.textContent = rt.detectedMusic
+        ? '🎵 ' + rt.detectedMusic
+        : cfg.manualMusic
+        ? '🎵 ' + cfg.manualMusic
+        : '未检测到播放器';
+
+      // Overhead Bubble
+      if (rt.currentBubble) {
+        vrcBubbleTextEl.textContent = rt.currentBubble;
+        vrcBubbleTextEl.classList.remove('placeholder');
+      } else {
+        vrcBubbleTextEl.textContent =
+          '（头顶气泡当前为空，输入文字或点击下方快捷短语即可上屏~）';
+        vrcBubbleTextEl.classList.add('placeholder');
+      }
+
+      vrcTypingPillEl.hidden = !rt.isTyping;
+
+      if (rt.chatHoldRemaining && rt.chatHoldRemaining > 0) {
+        holdBadgeEl.hidden = false;
+        holdBadgeEl.textContent = '聊天优先驻留 ' + Math.ceil(rt.chatHoldRemaining) + 's';
+      } else {
+        holdBadgeEl.hidden = true;
+      }
+
+      // Mode Buttons
+      btnToggleAfkEl.classList.toggle('active-afk', !!cfg.afkEnabled);
+      btnToggleAfkEl.textContent = cfg.afkEnabled
+        ? '💤 AFK 暂离挂机中（点击解除）'
+        : '💤 开启 AFK 暂离挂机';
+
+      btnToggleTickerEl.classList.toggle('active-ticker', !!cfg.tickerEnabled);
+      btnToggleTickerEl.textContent = cfg.tickerEnabled
+        ? '🎵 状态/音乐轮播运行中'
+        : '🎵 开启状态/音乐自动轮播';
+
     }
-
-    oscTargetLabelEl.textContent = cfg.oscHost + ':' + cfg.oscPort;
-    focusSensorLabelEl.textContent = rt.detectedFocus || '🥽 VRChat 在线';
-    musicSensorPillEl.textContent = rt.detectedMusic
-      ? '🎵 ' + rt.detectedMusic
-      : cfg.manualMusic
-      ? '🎵 ' + cfg.manualMusic
-      : '未检测到播放器';
-
-    // Overhead Bubble
-    if (rt.currentBubble) {
-      vrcBubbleTextEl.textContent = rt.currentBubble;
-      vrcBubbleTextEl.classList.remove('placeholder');
-    } else {
-      vrcBubbleTextEl.textContent =
-        '（头顶气泡当前为空，输入文字或点击下方快捷短语即可上屏~）';
-      vrcBubbleTextEl.classList.add('placeholder');
-    }
-
-    vrcTypingPillEl.hidden = !rt.isTyping;
-
-    if (rt.chatHoldRemaining && rt.chatHoldRemaining > 0) {
-      holdBadgeEl.hidden = false;
-      holdBadgeEl.textContent = '聊天优先驻留 ' + Math.ceil(rt.chatHoldRemaining) + 's';
-    } else {
-      holdBadgeEl.hidden = true;
-    }
-
-    // Mode Buttons
-    btnToggleAfkEl.classList.toggle('active-afk', !!cfg.afkEnabled);
-    btnToggleAfkEl.textContent = cfg.afkEnabled
-      ? '💤 AFK 暂离挂机中（点击解除）'
-      : '💤 开启 AFK 暂离挂机';
-
-    btnToggleTickerEl.classList.toggle('active-ticker', !!cfg.tickerEnabled);
-    btnToggleTickerEl.textContent = cfg.tickerEnabled
-      ? '🎵 状态/音乐轮播运行中'
-      : '🎵 开启状态/音乐自动轮播';
 
     if (!skipFormInputs) {
       populateFormFromConfig(cfg);
     }
 
     renderPhrases();
-    renderHistoryAndLogs();
+    if (changed('history', state.history)) renderHistory();
+    if (changed('logs', state.oscLogs)) renderLogs();
   }
 
   function renderPhrases() {
     const list = state.config.quickPhrases || [];
+    if (!changed('phrases', [activeCategory, list])) return;
     const filtered = list.filter(function (p) {
       return activeCategory === 'all' || p.category === activeCategory;
     });
@@ -227,7 +242,7 @@
     });
   }
 
-  function renderHistoryAndLogs() {
+  function renderHistory() {
     historyListEl.innerHTML = '';
     if (!state.history || state.history.length === 0) {
       historyListEl.innerHTML = '<div class="empty-box">暂无发送记录</div>';
@@ -250,6 +265,9 @@
       });
     }
 
+  }
+
+  function renderLogs() {
     oscLogBoxEl.innerHTML = '';
     if (!state.oscLogs || state.oscLogs.length === 0) {
       oscLogBoxEl.innerHTML = '<div class="empty-box">等待发送 OSC 数据包…</div>';
@@ -313,9 +331,19 @@
     return resp.json();
   }
 
+  let lastTypingAt = -Infinity;
+  let pendingTyping = null;
+
+  function cancelTypingTimers() {
+    clearTimeout(typingDebounce);
+    clearTimeout(pendingTyping);
+    lastTypingAt = -Infinity;
+  }
+
   async function sendChat(rawText, immediate) {
     const clean = (rawText || '').trim();
     if (!clean) return;
+    cancelTypingTimers();
 
     if (isLiveBackend) {
       const data = await apiPost('/api/chat', {
@@ -349,18 +377,30 @@
     renderUI(true);
   }
 
-  async function setTypingState(active) {
-    if (isLiveBackend) {
-      try {
-        await apiPost('/api/typing', { active: active });
-      } catch (_err) {
-        // Ignore transient network errors
+  function setTypingState(active) {
+    clearTimeout(typingDebounce);
+    clearTimeout(pendingTyping);
+    if (active) {
+      typingDebounce = setTimeout(() => setTypingState(false), 4200);
+      const remaining = 2000 - (performance.now() - lastTypingAt);
+      if (isLiveBackend && remaining > 0) {
+        // A trailing update keeps the engine's 4.5s timeout aligned with the last edit.
+        pendingTyping = setTimeout(() => publishTyping(true), remaining);
+        return;
       }
-      state.runtime.isTyping = active;
-      vrcTypingPillEl.hidden = !active;
-      return;
     }
-    if (state.runtime.isTyping !== active) {
+    publishTyping(active);
+  }
+
+  function publishTyping(active) {
+    lastTypingAt = active ? performance.now() : -Infinity;
+    if (isLiveBackend) {
+      if (state.runtime.isTyping !== active) {
+        state.runtime.isTyping = active;
+        renderUI(true);
+      }
+      apiPost('/api/typing', { active }).catch(() => { lastTypingAt = -Infinity; });
+    } else if (state.runtime.isTyping !== active) {
       state.runtime.isTyping = active;
       simLogOsc('/chatbox/typing', 'typing=' + active, 20);
       renderUI(true);
@@ -438,12 +478,6 @@
     updateInputGauge();
     const hasText = chatInputEl.value.trim().length > 0;
     setTypingState(hasText);
-    if (typingDebounce) clearTimeout(typingDebounce);
-    if (hasText) {
-      typingDebounce = setTimeout(function () {
-        setTypingState(false);
-      }, 4200);
-    }
   });
 
   chatInputEl.addEventListener('keydown', function (ev) {

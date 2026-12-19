@@ -272,6 +272,7 @@ class MuteBoxOverlayApp:
             phrase_hotkeys=bool(self.engine.config.get("phraseHotkeysEnabled", True)),
         )
 
+        self._ui_cache = {}
         self._apply_opacity()
         self._refresh_ui_loop()
 
@@ -542,6 +543,9 @@ class MuteBoxOverlayApp:
     def hide_chat_bar(self, restore_focus: bool = True) -> None:
         self._chat_open = False
         self.chat_win.withdraw()
+        if self._typing_after_id:
+            self.root.after_cancel(self._typing_after_id)
+            self._typing_after_id = None
         if self.engine.is_typing:
             self.engine.set_typing(False)
         if restore_focus and self._saved_game_hwnd:
@@ -834,6 +838,7 @@ class MuteBoxOverlayApp:
 
     def toggle_drawer(self) -> None:
         self._drawer_open = not self._drawer_open
+        self.engine.drawer_open = self._drawer_open
         if self._drawer_open:
             self._populate_settings_form()
             self._rebuild_phrase_buttons()
@@ -1044,6 +1049,11 @@ class MuteBoxOverlayApp:
             if 0 <= idx < len(phrases):
                 self.engine.send_chat_message(phrases[idx]["text"], immediate=True)
 
+    def _update_widget(self, widget: tk.Widget, **options: Any) -> None:
+        if self._ui_cache.get(widget) != options:
+            widget.configure(**options)
+            self._ui_cache[widget] = options
+
     def _refresh_ui_loop(self) -> None:
         st = self.engine.get_state()
         cfg = st["config"]
@@ -1051,37 +1061,37 @@ class MuteBoxOverlayApp:
 
         # Update Mini Status Pill
         if cfg.get("afkEnabled"):
-            self.pill_dot.configure(fg=ACCENT_AMBER)
+            self._update_widget(self.pill_dot, fg=ACCENT_AMBER)
         elif cfg.get("tickerEnabled"):
-            self.pill_dot.configure(fg=ACCENT_GREEN)
+            self._update_widget(self.pill_dot, fg=ACCENT_GREEN)
         else:
-            self.pill_dot.configure(fg=TEXT_DIM)
+            self._update_widget(self.pill_dot, fg=TEXT_DIM)
 
         bubble_one_line = (rt.get("currentBubble") or "").replace("\n", " · ").strip()
         if not bubble_one_line:
             bubble_one_line = f"按 {cfg.get('chatHotkey', 'Alt+Q')} 极速打字上屏"
         if len(bubble_one_line) > 25:
             bubble_one_line = bubble_one_line[:24] + "…"
-        self.pill_text.configure(text=bubble_one_line)
+        self._update_widget(self.pill_text, text=bubble_one_line)
 
         # Update Drawer buttons if open
         if self._drawer_open:
-            self.btn_t_ticker.configure(
+            self._update_widget(self.btn_t_ticker,
                 text="🎵 轮播: 开" if cfg.get("tickerEnabled") else "🎵 轮播: 关",
                 fg="#022c22" if cfg.get("tickerEnabled") else TEXT_MUTED,
                 bg=ACCENT_GREEN if cfg.get("tickerEnabled") else BG_BTN,
             )
-            self.btn_t_afk.configure(
+            self._update_widget(self.btn_t_afk,
                 text="💤 AFK: 开" if cfg.get("afkEnabled") else "💤 AFK: 关",
                 fg="#022c22" if cfg.get("afkEnabled") else TEXT_MUTED,
                 bg=ACCENT_AMBER if cfg.get("afkEnabled") else BG_BTN,
             )
-            self.btn_t_sfx.configure(
+            self._update_widget(self.btn_t_sfx,
                 text="🔔 提示音: 开" if cfg.get("notifySoundOnChat") else "🔕 提示音: 关",
                 fg=TEXT_MAIN if cfg.get("notifySoundOnChat") else TEXT_DIM,
             )
             music_now = rt.get("detectedMusic") or cfg.get("manualMusic") or "未检测到桌面音乐播放器"
-            self.music_status_lbl.configure(text=f"🎵 {music_now}")
+            self._update_widget(self.music_status_lbl, text=f"🎵 {music_now}")
 
         # Keep topmost asserted gently so borderless games don't cover the pill
         try:

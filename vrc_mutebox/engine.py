@@ -8,12 +8,12 @@ import json
 import os
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .osc import VRCOSCClient, sanitize_vrc_chatbox_text
 from .sensors import detect_playing_music, detect_safe_foreground_status
 
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 
 # Minimum seconds between /chatbox/input sends to respect VRChat's official spam filter
 MIN_OSC_INTERVAL_SEC = 1.65
@@ -87,6 +87,9 @@ class MuteBoxEngine:
         self.history: List[Dict[str, Any]] = []
         self.osc_logs: List[Dict[str, Any]] = []
 
+        self.drawer_open = False
+        self._web_watch_until = 0.0
+        self._typing_sent_at = 0.0
         self._stop_event = threading.Event()
         self._worker: Optional[threading.Thread] = None
         if auto_start_thread:
@@ -172,9 +175,14 @@ class MuteBoxEngine:
     def set_typing(self, active: bool) -> Dict[str, Any]:
         with self._lock:
             now = time.time()
-            self.is_typing = bool(active)
             self.typing_expire_ts = (now + 4.5) if active else 0.0
-            pkt = self.osc.send_typing(self.is_typing)
+            # Refresh the local timeout on every edit, but only heartbeat over OSC.
+            stamp = time.monotonic()
+            if active == self.is_typing and (not active or stamp - self._typing_sent_at < 2):
+                return {"ok": True, "isTyping": self.is_typing}
+            pkt = self.osc.send_typing(bool(active))
+            self.is_typing = bool(active)
+            self._typing_sent_at = stamp
             self._record_osc_log("/chatbox/typing", f"typing={self.is_typing}", len(pkt))
             return {"ok": True, "isTyping": self.is_typing}
 
@@ -358,17 +366,46 @@ class MuteBoxEngine:
             self._record_osc_log("/chatbox/input", f"[Ticker] {final_text!r}", len(pkt))
             return final_text
 
+    def watch_web_sensors(self) -> None:
+        # The browser displays both sensors even with the ticker disabled.
+        with self._lock:
+            self._web_watch_until = time.monotonic() + 5
+
+    def _sensor_demand(self, stamp: float) -> Tuple[bool, bool]:
+        with self._lock:
+            web = stamp < self._web_watch_until
+            cfg = self.config
+            templates = []
+            if cfg.get("afkEnabled"):
+                templates = [cfg.get("afkMessage")]
+            elif cfg.get("tickerEnabled"):
+                templates = cfg.get("templates") or []
+            text = " ".join(t for t in templates if isinstance(t, str))
+            music = web or self.drawer_open or (
+                "{music}" in text and not cfg.get("manualMusic", "").strip()
+            )
+            return music, web or "{focus}" in text
+
     def _loop(self) -> None:
-        sensor_tick = 0
+        next_music = next_focus = 0.0
         while not self._stop_event.is_set():
             try:
-                if sensor_tick % 4 == 0:
+                stamp = time.monotonic()
+                music_needed, focus_needed = self._sensor_demand(stamp)
+                if not music_needed:
+                    next_music = 0.0
+                elif stamp >= next_music:
                     music = detect_playing_music()
-                    focus = detect_safe_foreground_status()
                     with self._lock:
                         self.detected_music = music
+                    next_music = stamp + 2
+                if not focus_needed:
+                    next_focus = 0.0
+                elif stamp >= next_focus:
+                    focus = detect_safe_foreground_status()
+                    with self._lock:
                         self.detected_focus = focus
-                sensor_tick += 1
+                    next_focus = stamp + 2
                 self.tick_once()
             except Exception:
                 pass

@@ -97,6 +97,7 @@ def create_http_server(
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path == "/api/state":
+                engine.watch_web_sensors()
                 self._send_json({"ok": True, **engine.get_state()})
                 return
             self._serve_static(parsed.path)

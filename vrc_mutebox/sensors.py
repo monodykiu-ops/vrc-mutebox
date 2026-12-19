@@ -8,6 +8,8 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
+import threading
+import time
 from typing import Dict, Optional, Tuple
 
 # Known desktop music player executables -> idle window titles to ignore
@@ -53,53 +55,67 @@ def _get_win32_process_basename(pid: int) -> str:
         kernel32.CloseHandle(handle)
 
 
+_player_cache = threading.local()
+
+
+def _read_track(user32, hwnd: int, expected_pid: int = 0):
+    if not user32.IsWindowVisible(hwnd):
+        return None
+    length = user32.GetWindowTextLengthW(hwnd)
+    if not 1 < length <= 220:
+        return None
+    buf = ctypes.create_unicode_buffer(length + 1)
+    user32.GetWindowTextW(hwnd, buf, length + 1)
+    title = buf.value.strip()
+    if " - " not in title:
+        return None
+
+    # Revalidate ownership before using a title, even for a cached handle.
+    pid = ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if expected_pid and pid.value != expected_pid:
+        return None
+    exe = _get_win32_process_basename(pid.value)
+    if exe not in MUSIC_PLAYERS or title.lower() in MUSIC_PLAYERS[exe]:
+        return None
+    for suffix in (" - foobar2000", " - MusicBee", " - VLC media player"):
+        if title.endswith(suffix):
+            title = title[:-len(suffix)].strip()
+    return title, pid.value
+
+
 def detect_playing_music() -> Optional[str]:
-    """
-    Scans top-level desktop windows on Windows to extract 'Track - Artist' from running music apps.
-    Returns None if no active track is detected or on non-Windows platforms.
-    """
     if sys.platform != "win32":
         return None
 
     user32 = ctypes.windll.user32
-    found_tracks = []
-
-    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-
-    def enum_cb(hwnd: int, _lparam: int) -> bool:
-        if not user32.IsWindowVisible(hwnd):
-            return True
-        length = user32.GetWindowTextLengthW(hwnd)
-        if length <= 1 or length > 220:
-            return True
-
-        buf = ctypes.create_unicode_buffer(length + 1)
-        user32.GetWindowTextW(hwnd, buf, length + 1)
-        title = buf.value.strip()
-        if not title or " - " not in title:
-            return True
-
-        pid = ctypes.c_ulong(0)
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        exe_name = _get_win32_process_basename(pid.value)
-        if exe_name in MUSIC_PLAYERS:
-            idle_names = MUSIC_PLAYERS[exe_name]
-            if title.lower() not in idle_names:
-                # Strip trailing player suffix like " - Kugou" or " - foobar2000"
-                cleaned = title
-                for suffix in (" - foobar2000", " - MusicBee", " - VLC media player"):
-                    if cleaned.endswith(suffix):
-                        cleaned = cleaned[: -len(suffix)].strip()
-                found_tracks.append(cleaned)
-                return False
-        return True
-
+    now = time.monotonic()
+    cached = getattr(_player_cache, "window", None)
     try:
-        user32.EnumWindows(WNDENUMPROC(enum_cb), 0)
-    except Exception:
-        return None
+        # Periodically reconsider other players in Windows enumeration order.
+        foreground = user32.GetForegroundWindow()
+        if cached and now < cached[2] and foreground == cached[3]:
+            track = _read_track(user32, cached[0], cached[1])
+            if track:
+                return track[0]
+        _player_cache.window = None
+        result = None
 
-    return found_tracks[0] if found_tracks else None
+        @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_ssize_t)
+        def enum_cb(hwnd, _lparam):
+            nonlocal result
+            track = _read_track(user32, hwnd)
+            if not track:
+                return True
+            result, pid = track
+            _player_cache.window = (hwnd, pid, now + 10, foreground)
+            return False
+
+        user32.EnumWindows(enum_cb, 0)
+        return result
+    except Exception:
+        _player_cache.window = None
+        return None
 
 
 def detect_safe_foreground_status() -> str:

@@ -2,6 +2,17 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.1.1] - 2026-12-19
+
+### Changed
+- Run music and foreground detection only when templates or visible controls need them.
+- Reuse the last player window while checking its owner and refreshing track titles. Rescan on invalidation, foreground changes and periodic expiry.
+- Skip unchanged desktop widget updates and Web list rebuilds.
+- Coalesce typing notifications on desktop and Web while preserving idle and submit handling.
+
+### Tests
+- Added regression coverage for sensor demand, player replacement and sustained typing.
+
 ## [2.1.0] - 2026-12-17
 
 ### Added
