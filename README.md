@@ -1,13 +1,13 @@
 <div align="center">
   <img src="icons/logo.svg" width="84" height="84" alt="VRC-MuteBox Logo" />
-  <h1>VRC-MuteBox <code>v2.1.2</code></h1>
+  <h1>VRC-MuteBox <code>v2.1.3</code></h1>
   <p><strong>专为 PC 桌面端 VRChat 打造的免安装置顶悬浮窗 &amp; OSC 无麦党气泡状态盒</strong></p>
   <p>
     提供独立单文件 <code>VRC-MuteBox.exe</code>（无需安装 Python） · <code>Alt+Q</code> 游戏内秒呼出打字自动回游戏 · 右上角常驻状态胶囊
   </p>
   <p>
     <a href="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml"><img src="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml/badge.svg" alt="Build Windows EXE" /></a>
-    <img src="https://img.shields.io/badge/Version-v2.1.2-06b6d4?style=flat-square" alt="v2.1.2" />
+    <img src="https://img.shields.io/badge/Version-v2.1.3-06b6d4?style=flat-square" alt="v2.1.3" />
     <img src="https://img.shields.io/badge/Windows-Standalone%20.EXE-2563eb?style=flat-square" alt="Standalone EXE" />
     <img src="https://img.shields.io/badge/VRChat-Official%20OSC%20%26%20EAC%20Safe-8b5cf6?style=flat-square" alt="EAC Safe" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
@@ -15,6 +15,12 @@
 </div>
 
 ---
+
+## v2.1.3 稳定性、多屏与安全优化
+
+- **稳定性与防丢包**：修复多开检测顺序，支持配置文件原子写入防损坏；连续快速发短语时自动在 VRChat 1.65s 冷却期内排队缓冲防丢包；开启 AFK 或修改状态后立即上屏。
+- **桌面端交互升级**：快捷短语抽屉支持超过 10 条短语的滚轮滚动；短语编辑弹窗支持多行输入与 `0/144` 实时字数提示；全局热键被其他软件占用时给出明确冲突提示；完整支持多显示器拖拽与断屏坐标自动回正。
+- **Web 端与安全性**：动态同步版本号与多端配置、断线自动提示、纯 DOM 安全日志渲染，并收敛本地服务 CORS 与 `/api/config` 参数校验。
 
 ## v2.1.2 快捷短语 DIY 编辑
 
@@ -31,11 +37,11 @@
 
 升级前请退出旧版，将新版 EXE 放到原目录，保留 `mutebox_config.json` 即可沿用短语和设置。
 
-## 为什么做 VRC-MuteBox v2.1.2（桌面置顶悬浮窗版）？
+## 为什么做 VRC-MuteBox v2.1.3（桌面置顶悬浮窗版）？
 
 在用 **PC 键鼠模式游玩 VRChat** 时，鼠标默认被游戏锁定用于转动视角：如果每次发气泡、切歌名或改状态都要 `Alt+Tab` 切出去打开浏览器网页，操作非常割裂。
 
-**VRC-MuteBox v2.1.2** 彻底告别网页切换，采用 **100% Python 标准库（`Tkinter` + `Win32 API`）** 打造了一套**双态原生置顶悬浮窗**：
+**VRC-MuteBox v2.1.3** 彻底告别网页切换，采用 **100% Python 标准库（`Tkinter` + `Win32 API`）** 打造了一套**双态原生置顶悬浮窗**：
 
 1. **右上角常驻「迷你状态胶囊」**：平时只在屏幕角落悬浮一条半透明深色小胶囊，实时显示你当前头顶正在展示的气泡文字（不用找镜子也能随时用余光确认头顶状态！支持任意拖拽保存位置）。
 2. **`Alt + Q` 极速呼出打字 → 回车自动归还游戏焦点**：在 VRChat 走路时随时按 **`Alt + Q`** → 屏幕正下方弹出半透明输入条并自动聚焦 → 敲字时游戏内头顶同步浮现 `• • •` 输入动画 → **按下 `Enter` 发送的瞬间，输入条自动隐藏并把鼠标键盘焦点无缝归还给 VRChat**，`WASD` 继续走路毫不卡顿！
@@ -105,7 +111,7 @@ vrc-mutebox/
 ## 开发与测试
 
 ```bash
-# 运行全部 12 项测试，包括短语编辑与快捷键保留、后台检测、播放器缓存与输入提示测试
+# 运行全部 20 项测试，涵盖 OSC、短语编辑、热键冲突、原子配置、速率缓冲与 Web 安全校验
 python -m unittest discover -s tests -v
 
 # 打包便携版发布压缩包到 dist/

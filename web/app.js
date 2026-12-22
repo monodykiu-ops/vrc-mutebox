@@ -31,6 +31,7 @@
 
   let isLiveBackend = false;
   let apiBase = '';
+  let pollFailCount = 0;
   let activeCategory = 'all';
   let typingDebounce = null;
   let simAfkStart = null;
@@ -43,7 +44,7 @@
       notifySoundOnChat: true,
       chatHoldSeconds: 12,
       hybridOverlay: true,
-      tickerEnabled: false,
+      tickerEnabled: true,
       tickerIntervalSeconds: 6,
       templates: ['💬 {custom} | 🕒 {time}', '🎵 {music}', '{focus} | 🕒 {time}'],
       customStatus: '无麦安静听大家聊天中 (´・ω・`)',
@@ -66,6 +67,7 @@
   };
 
   // DOM References
+  const appVersionEl = document.getElementById('app-version');
   const connDotEl = document.getElementById('conn-dot');
   const connTextEl = document.getElementById('conn-text');
   const vrcBubbleEl = document.getElementById('vrc-bubble');
@@ -151,9 +153,12 @@
     const rt = state.runtime;
     const simBannerEl = document.getElementById('sim-banner');
 
-    if (changed('status', [isLiveBackend, cfg.oscHost, cfg.oscPort, cfg.manualMusic,
+    if (changed('status', [state.version, isLiveBackend, cfg.oscHost, cfg.oscPort, cfg.manualMusic,
       cfg.afkEnabled, cfg.tickerEnabled, rt.detectedFocus, rt.detectedMusic,
       rt.currentBubble, rt.isTyping, Math.ceil(rt.chatHoldRemaining || 0)])) {
+      if (appVersionEl && state.version) {
+        appVersionEl.textContent = 'v' + state.version;
+      }
       if (isLiveBackend) {
         connDotEl.className = 'dot live';
         connTextEl.textContent =
@@ -295,21 +300,21 @@
   function renderLogs() {
     oscLogBoxEl.innerHTML = '';
     if (!state.oscLogs || state.oscLogs.length === 0) {
-      oscLogBoxEl.innerHTML = '<div class="empty-box">等待发送 OSC 数据包…</div>';
+      const empty = document.createElement('div');
+      empty.className = 'empty-box';
+      empty.textContent = '等待发送 OSC 数据包…';
+      oscLogBoxEl.appendChild(empty);
     } else {
       state.oscLogs.forEach(function (log) {
         const div = document.createElement('div');
         div.className = 'osc-row';
-        div.innerHTML =
-          '[' +
-          log.time +
-          '] <strong>' +
-          log.address +
-          '</strong> ' +
-          String(log.summary).replace(/</g, '&lt;') +
-          ' (' +
-          log.bytes +
-          'B)';
+        const addrEl = document.createElement('strong');
+        addrEl.textContent = String(log.address || '');
+        div.appendChild(document.createTextNode('[' + String(log.time || '') + '] '));
+        div.appendChild(addrEl);
+        div.appendChild(
+          document.createTextNode(' ' + String(log.summary || '') + ' (' + String(log.bytes || 0) + 'B)')
+        );
         oscLogBoxEl.appendChild(div);
       });
     }
@@ -365,21 +370,34 @@
     lastTypingAt = -Infinity;
   }
 
+  function markBackendDisconnected() {
+    if (isLiveBackend) {
+      isLiveBackend = false;
+      pollFailCount = 0;
+      renderUI(true);
+    }
+  }
+
   async function sendChat(rawText, immediate) {
     const clean = (rawText || '').trim();
     if (!clean) return;
     cancelTypingTimers();
 
     if (isLiveBackend) {
-      const data = await apiPost('/api/chat', {
-        text: clean,
-        notify: chkNotifySfxEl.checked,
-        immediate: immediate !== false
-      });
-      state = Object.assign(state, data);
-      pulseBubble();
-      renderUI(true);
-      return;
+      try {
+        const data = await apiPost('/api/chat', {
+          text: clean,
+          notify: chkNotifySfxEl.checked,
+          immediate: immediate !== false
+        });
+        state = Object.assign(state, data);
+        pulseBubble();
+        renderUI(true);
+        return;
+      } catch (_err) {
+        markBackendDisconnected();
+        return;
+      }
     }
 
     // Simulator Mode
@@ -434,9 +452,13 @@
 
   async function clearBubble() {
     if (isLiveBackend) {
-      const data = await apiPost('/api/clear', {});
-      state = Object.assign(state, data);
-      renderUI(true);
+      try {
+        const data = await apiPost('/api/clear', {});
+        state = Object.assign(state, data);
+        renderUI(true);
+      } catch (_err) {
+        markBackendDisconnected();
+      }
       return;
     }
     state.runtime.currentBubble = '';
@@ -447,10 +469,15 @@
 
   async function saveConfigPatch(patch) {
     if (isLiveBackend) {
-      const data = await apiPost('/api/config', patch);
-      state = Object.assign(state, data);
-      renderUI(false);
-      return;
+      try {
+        const data = await apiPost('/api/config', patch);
+        state = Object.assign(state, data);
+        renderUI(false);
+        return;
+      } catch (err) {
+        markBackendDisconnected();
+        throw err;
+      }
     }
     const prevAfk = state.config.afkEnabled;
     Object.assign(state.config, patch);
@@ -479,7 +506,11 @@
     const next = (state.config.quickPhrases || []).filter(function (p) {
       return p.id !== id;
     });
-    await saveConfigPatch({ quickPhrases: next });
+    try {
+      await saveConfigPatch({ quickPhrases: next });
+    } catch (_err) {
+      // Disconnected banner already shown
+    }
   }
 
   // Build Kaomoji Strip
@@ -588,17 +619,21 @@
       })
       .filter(Boolean);
 
-    await saveConfigPatch({
-      customStatus: cfgCustomStatusEl.value.trim(),
-      manualMusic: cfgManualMusicEl.value.trim(),
-      templates: templates,
-      tickerIntervalSeconds: Math.max(4, Number(cfgIntervalEl.value || 6)),
-      chatHoldSeconds: Math.max(4, Number(cfgHoldSecEl.value || 12)),
-      hybridOverlay: cfgHybridEl.checked,
-      afkMessage: cfgAfkMsgEl.value.trim(),
-      syncAfkAvatarParam: cfgSyncAfkParamEl.checked,
-      afkAvatarParam: cfgAfkParamEl.value.trim() || 'AFK'
-    });
+    try {
+      await saveConfigPatch({
+        customStatus: cfgCustomStatusEl.value.trim(),
+        manualMusic: cfgManualMusicEl.value.trim(),
+        templates: templates,
+        tickerIntervalSeconds: Math.max(4, Number(cfgIntervalEl.value || 6)),
+        chatHoldSeconds: Math.max(4, Number(cfgHoldSecEl.value || 12)),
+        hybridOverlay: cfgHybridEl.checked,
+        afkMessage: cfgAfkMsgEl.value.trim(),
+        syncAfkAvatarParam: cfgSyncAfkParamEl.checked,
+        afkAvatarParam: cfgAfkParamEl.value.trim() || 'AFK'
+      });
+    } catch (_err) {
+      alert('保存失败，请检查本地后台是否正在运行');
+    }
   });
 
   // Probe either relative /api/state (when opened on localhost:7860) OR http://127.0.0.1:7860 (when opened from GitHub Pages / file://)
@@ -653,14 +688,21 @@
           if (resp.ok) {
             const data = await resp.json();
             if (data && data.ok) {
+              pollFailCount = 0;
+              if (data.version) state.version = data.version;
+              if (data.config) state.config = data.config;
               state.runtime = data.runtime;
               state.history = data.history;
               state.oscLogs = data.oscLogs;
               renderUI(true);
+              return;
             }
           }
+          pollFailCount += 1;
+          if (pollFailCount >= 2) markBackendDisconnected();
         } catch (_err) {
-          // Ignore transient poll error
+          pollFailCount += 1;
+          if (pollFailCount >= 2) markBackendDisconnected();
         }
       } else {
         // Auto-upgrade to Live Mode as soon as user starts start_windows.bat!

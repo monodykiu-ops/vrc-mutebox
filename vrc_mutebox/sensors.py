@@ -23,6 +23,11 @@ MUSIC_PLAYERS: Dict[str, Tuple[str, ...]] = {
     "foobar2000.exe": ("foobar2000",),
     "musicbee.exe": ("musicbee",),
     "aimp.exe": ("aimp",),
+    "vlc.exe": ("vlc media player",),
+    "lx-music-desktop.exe": ("洛雪音乐助手", "lx music"),
+    "yesplaymusic.exe": ("yesplaymusic",),
+    "potplayermini64.exe": ("potplayer",),
+    "potplayermini.exe": ("potplayer",),
 }
 
 # Privacy-safe foreground process aliases (never leaks private chat/browser window titles!)
@@ -78,7 +83,17 @@ def _read_track(user32, hwnd: int, expected_pid: int = 0):
     exe = _get_win32_process_basename(pid.value)
     if exe not in MUSIC_PLAYERS or title.lower() in MUSIC_PLAYERS[exe]:
         return None
-    for suffix in (" - foobar2000", " - MusicBee", " - VLC media player"):
+    for suffix in (
+        " - foobar2000",
+        " - MusicBee",
+        " - VLC media player",
+        " - PotPlayer",
+        " - 网易云音乐",
+        " - QQ音乐",
+        " - 酷狗音乐",
+        " - 酷我音乐",
+        " - Spotify",
+    ):
         if title.endswith(suffix):
             title = title[:-len(suffix)].strip()
     return title, pid.value

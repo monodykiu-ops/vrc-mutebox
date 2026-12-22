@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VRC-MuteBox v2.1.2 CLI & Standalone Executable Entrypoint
+VRC-MuteBox v2.1.3 CLI & Standalone Executable Entrypoint
 Compatible with both Python source execution and PyInstaller `--onefile --windowed` `.exe` builds.
 """
 from __future__ import annotations
@@ -63,7 +63,7 @@ def main() -> int:
     user_dir = get_user_data_dir()
     config_path = os.path.join(user_dir, "mutebox_config.json")
 
-    engine = MuteBoxEngine(config_path=config_path, auto_start_thread=True)
+    engine = MuteBoxEngine(config_path=config_path, auto_start_thread=bool(args.web))
     if args.osc_host != "127.0.0.1" or args.osc_port != 9000:
         engine.update_config({"oscHost": args.osc_host, "oscPort": args.osc_port})
 

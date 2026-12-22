@@ -158,28 +158,40 @@ class GlobalHotkeyManager:
         self._thread_id: int = 0
         self._thread: Optional[threading.Thread] = None
         self._ready = threading.Event()
+        self._reload_done = threading.Event()
         self._spec_lock = threading.Lock()
         self._chat_hotkey_spec: str = "Alt+Q"
         self._phrase_hotkeys_enabled: bool = True
+        self._failed_hotkeys: List[str] = []
 
-    def start(self, chat_hotkey: str, phrase_hotkeys: bool = True) -> None:
+    def get_failed_hotkeys(self) -> List[str]:
+        with self._spec_lock:
+            return list(self._failed_hotkeys)
+
+    def start(self, chat_hotkey: str, phrase_hotkeys: bool = True) -> List[str]:
         if sys.platform != "win32":
-            return
+            return []
         with self._spec_lock:
             self._chat_hotkey_spec = chat_hotkey or "Alt+Q"
             self._phrase_hotkeys_enabled = phrase_hotkeys
+            self._failed_hotkeys = []
+        self._ready.clear()
         self._thread = threading.Thread(target=self._run, name="Win32Hotkeys", daemon=True)
         self._thread.start()
         self._ready.wait(timeout=1.5)
+        return self.get_failed_hotkeys()
 
-    def reload(self, chat_hotkey: str, phrase_hotkeys: bool = True) -> None:
+    def reload(self, chat_hotkey: str, phrase_hotkeys: bool = True) -> List[str]:
         if sys.platform != "win32":
-            return
+            return []
         with self._spec_lock:
             self._chat_hotkey_spec = chat_hotkey or "Alt+Q"
             self._phrase_hotkeys_enabled = phrase_hotkeys
-        if self._thread_id:
+        if self._thread_id and self._thread and self._thread.is_alive():
+            self._reload_done.clear()
             ctypes.windll.user32.PostThreadMessageW(self._thread_id, WM_RELOAD_HOTKEYS, 0, 0)
+            self._reload_done.wait(timeout=1.0)
+        return self.get_failed_hotkeys()
 
     def stop(self) -> None:
         if sys.platform == "win32" and self._thread_id:
@@ -199,21 +211,34 @@ class GlobalHotkeyManager:
             mods, vk = parse_hotkey_spec(spec)
         except ValueError:
             mods, vk = MOD_ALT, 0x51
+            spec = "Alt+Q"
 
+        failed: List[str] = []
         if user32.RegisterHotKey(None, HOTKEY_ID_CHAT, mods | MOD_NOREPEAT, vk):
             registered_ids.append(HOTKEY_ID_CHAT)
+        else:
+            failed.append(spec)
 
         if user32.RegisterHotKey(None, HOTKEY_ID_TICKER, MOD_ALT | MOD_NOREPEAT, ord("M")):
             registered_ids.append(HOTKEY_ID_TICKER)
+        else:
+            failed.append("Alt+M")
 
         if user32.RegisterHotKey(None, HOTKEY_ID_AFK, MOD_ALT | MOD_NOREPEAT, ord("K")):
             registered_ids.append(HOTKEY_ID_AFK)
+        else:
+            failed.append("Alt+K")
 
         if enable_phrases:
             for idx in range(1, 9):
                 hid = HOTKEY_ID_PHRASE_BASE + idx
                 if user32.RegisterHotKey(None, hid, MOD_ALT | MOD_NOREPEAT, ord(str(idx))):
                     registered_ids.append(hid)
+                else:
+                    failed.append(f"Alt+{idx}")
+
+        with self._spec_lock:
+            self._failed_hotkeys = failed
 
     def _run(self) -> None:
         user32 = ctypes.windll.user32
@@ -224,11 +249,12 @@ class GlobalHotkeyManager:
         self._ready.set()
 
         msg = wintypes.MSG()
-        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             if msg.message == WM_HOTKEY:
                 self._on_hotkey(int(msg.wParam))
             elif msg.message == WM_RELOAD_HOTKEYS:
                 self._register_all(registered_ids)
+                self._reload_done.set()
 
         for hid in registered_ids:
             user32.UnregisterHotKey(None, hid)
@@ -267,14 +293,29 @@ class MuteBoxOverlayApp:
         self._build_drawer_window()
 
         self.hotkeys = GlobalHotkeyManager(self._dispatch_hotkey_from_thread)
-        self.hotkeys.start(
+        failed_hotkeys = self.hotkeys.start(
             chat_hotkey=str(self.engine.config.get("chatHotkey", "Alt+Q")),
             phrase_hotkeys=bool(self.engine.config.get("phraseHotkeysEnabled", True)),
         )
+        self._sync_hotkey_status_ui(failed_hotkeys)
 
         self._ui_cache = {}
         self._apply_opacity()
         self._refresh_ui_loop()
+
+    def _get_virtual_screen_bounds(self) -> Tuple[int, int, int, int]:
+        if sys.platform == "win32":
+            try:
+                user32 = ctypes.windll.user32
+                vx = int(user32.GetSystemMetrics(76))  # SM_XVIRTUALSCREEN
+                vy = int(user32.GetSystemMetrics(77))  # SM_YVIRTUALSCREEN
+                vw = int(user32.GetSystemMetrics(78))  # SM_CXVIRTUALSCREEN
+                vh = int(user32.GetSystemMetrics(79))  # SM_CYVIRTUALSCREEN
+                if vw > 0 and vh > 0:
+                    return vx, vy, vw, vh
+            except Exception:
+                pass
+        return 0, 0, self._screen_w, self._screen_h
 
     # ------------------------------------------------------------------
     # 1. Always-On-Top Mini Status Pill
@@ -285,12 +326,15 @@ class MuteBoxOverlayApp:
         self.pill_win.attributes("-topmost", True)
         self.pill_win.configure(bg=BORDER_CYAN)
 
+        vx, vy, vw, vh = self._get_virtual_screen_bounds()
         cfg = self.engine.config
         px = cfg.get("pillX")
         py = cfg.get("pillY", 28)
         if px is None or not isinstance(px, int):
             px = max(20, self._screen_w - 430)
-        py = max(10, min(int(py), self._screen_h - 60))
+        else:
+            px = max(vx, min(px, vx + vw - 120))
+        py = max(vy, min(int(py), vy + vh - 38))
         self.pill_win.geometry(f"406x38+{px}+{py}")
 
         inner = tk.Frame(self.pill_win, bg=BG_DARK, padx=9, pady=5)
@@ -363,8 +407,9 @@ class MuteBoxOverlayApp:
         self._drag_offset = (event.x_root - self.pill_win.winfo_x(), event.y_root - self.pill_win.winfo_y())
 
     def _on_pill_drag_move(self, event: tk.Event) -> None:
-        nx = max(0, min(event.x_root - self._drag_offset[0], self._screen_w - 120))
-        ny = max(0, min(event.y_root - self._drag_offset[1], self._screen_h - 38))
+        vx, vy, vw, vh = self._get_virtual_screen_bounds()
+        nx = max(vx, min(event.x_root - self._drag_offset[0], vx + vw - 120))
+        ny = max(vy, min(event.y_root - self._drag_offset[1], vy + vh - 38))
         self.pill_win.geometry(f"+{nx}+{ny}")
         if self._drawer_open:
             self._position_drawer_under_pill()
@@ -375,7 +420,7 @@ class MuteBoxOverlayApp:
         )
 
     # ------------------------------------------------------------------
-    # 2. Alt+Z Bottom-Center Spotlight Quick Chat Bar
+    # 2. Alt+Q Bottom-Center Spotlight Quick Chat Bar
     # ------------------------------------------------------------------
     def _build_chat_bar_window(self) -> None:
         self.chat_win = tk.Toplevel(self.root)
@@ -421,7 +466,7 @@ class MuteBoxOverlayApp:
         self.chat_entry.pack(side="left", fill="x", expand=True, ipady=4)
         self.chat_entry.bind("<Return>", self._on_chat_submit)
         self.chat_entry.bind("<Escape>", lambda _e: self.hide_chat_bar(restore_focus=True))
-        # Prevent Alt key release after Alt+Z from stealing focus on Windows
+        # Prevent Alt key release after Alt+Q from stealing focus on Windows
         self.chat_entry.bind("<KeyRelease-Alt_L>", lambda _e: "break")
         self.chat_entry.bind("<KeyRelease-Alt_R>", lambda _e: "break")
 
@@ -514,6 +559,12 @@ class MuteBoxOverlayApp:
             self._typing_after_id = self.root.after(
                 4000, lambda: self.engine.set_typing(False)
             )
+        else:
+            if self._typing_after_id:
+                self.root.after_cancel(self._typing_after_id)
+                self._typing_after_id = None
+            if self.engine.is_typing:
+                self.engine.set_typing(False)
 
     def _capture_foreground_game_hwnd(self) -> None:
         if sys.platform != "win32":
@@ -537,7 +588,7 @@ class MuteBoxOverlayApp:
         force_win32_foreground(hwnd)
         self.chat_entry.focus_force()
         self.chat_entry.icursor(tk.END)
-        # Second delayed focus pulse ensures focus stays locked after Alt+Z key release
+        # Second delayed focus pulse ensures focus stays locked after Alt+Q key release
         self.root.after(35, self.chat_entry.focus_force)
 
     def hide_chat_bar(self, restore_focus: bool = True) -> None:
@@ -683,8 +734,44 @@ class MuteBoxOverlayApp:
         )
         self.music_status_lbl.pack(fill="x", pady=(0, 7))
 
-        self.phrases_container = tk.Frame(self.panel_phrases, bg=BG_DARK)
-        self.phrases_container.pack(fill="both", expand=True)
+        self.hotkey_warn_lbl = tk.Label(
+            self.panel_phrases,
+            text="",
+            fg="#fde68a",
+            bg="#451a03",
+            anchor="w",
+            padx=8,
+            pady=4,
+            font=("Microsoft YaHei UI", 8),
+            wraplength=368,
+            justify="left",
+        )
+
+        phrases_scroll_wrap = tk.Frame(self.panel_phrases, bg=BG_DARK)
+        phrases_scroll_wrap.pack(fill="both", expand=True)
+
+        self.phrases_canvas = tk.Canvas(
+            phrases_scroll_wrap,
+            bg=BG_DARK,
+            highlightthickness=0,
+            bd=0,
+        )
+        self.phrases_scrollbar = tk.Scrollbar(
+            phrases_scroll_wrap,
+            orient="vertical",
+            command=self.phrases_canvas.yview,
+        )
+        self.phrases_canvas.configure(yscrollcommand=self.phrases_scrollbar.set)
+        self.phrases_canvas.pack(side="left", fill="both", expand=True)
+
+        self.phrases_container = tk.Frame(self.phrases_canvas, bg=BG_DARK)
+        self._phrases_canvas_win = self.phrases_canvas.create_window(
+            (0, 0), window=self.phrases_container, anchor="nw"
+        )
+        self.phrases_container.bind("<Configure>", self._on_phrases_frame_configure)
+        self.phrases_canvas.bind("<Configure>", self._on_phrases_canvas_configure)
+        self.phrases_canvas.bind("<MouseWheel>", self._on_phrases_mousewheel)
+        self.phrases_container.bind("<MouseWheel>", self._on_phrases_mousewheel)
 
         # Add New Quick Phrase Mini-Form
         add_box = tk.Frame(self.panel_phrases, bg=BG_DARK)
@@ -828,12 +915,13 @@ class MuteBoxOverlayApp:
 
     def _position_drawer_under_pill(self) -> None:
         dw, dh = 406, 465
+        vx, vy, vw, vh = self._get_virtual_screen_bounds()
         px = self.pill_win.winfo_x()
         py = self.pill_win.winfo_y()
-        dx = max(8, min(px, self._screen_w - dw - 8))
+        dx = max(vx + 8, min(px, vx + vw - dw - 8))
         dy = py + 44
-        if dy + dh > self._screen_h - 10:
-            dy = max(10, py - dh - 6)
+        if dy + dh > vy + vh - 10:
+            dy = max(vy + 10, py - dh - 6)
         self.drawer_win.geometry(f"{dw}x{dh}+{dx}+{dy}")
 
     def toggle_drawer(self) -> None:
@@ -865,12 +953,54 @@ class MuteBoxOverlayApp:
             self.tab_btn_phrases.configure(fg=TEXT_MUTED, bg=BG_CARD)
             self._populate_settings_form()
 
+    def _sync_hotkey_status_ui(self, failed_hotkeys: List[str]) -> None:
+        hk_label = str(self.engine.config.get("chatHotkey", "Alt+Q"))
+        chat_conflict = any(f.upper() == hk_label.upper() for f in failed_hotkeys)
+        if chat_conflict:
+            self.btn_pill_chat.configure(text=f"⚠ {hk_label}", fg="#451a03", bg=ACCENT_AMBER)
+        else:
+            self.btn_pill_chat.configure(text=f"💬 {hk_label}", fg="#022c22", bg=ACCENT_CYAN)
+
+        if failed_hotkeys:
+            self.hotkey_warn_lbl.configure(
+                text=f"⚠ 热键被其他软件占用: {', '.join(failed_hotkeys)}（可在设置更换）"
+            )
+            if not self.hotkey_warn_lbl.winfo_ismapped():
+                self.hotkey_warn_lbl.pack(
+                    fill="x", pady=(0, 6), after=self.music_status_lbl
+                )
+        else:
+            if self.hotkey_warn_lbl.winfo_ismapped():
+                self.hotkey_warn_lbl.pack_forget()
+
+    def _on_phrases_frame_configure(self, _event: Optional[tk.Event] = None) -> None:
+        self.phrases_canvas.configure(scrollregion=self.phrases_canvas.bbox("all"))
+        req_h = self.phrases_container.winfo_reqheight()
+        vis_h = self.phrases_canvas.winfo_height()
+        if vis_h > 1 and req_h > vis_h:
+            if not self.phrases_scrollbar.winfo_ismapped():
+                self.phrases_scrollbar.pack(side="right", fill="y")
+        else:
+            if self.phrases_scrollbar.winfo_ismapped():
+                self.phrases_scrollbar.pack_forget()
+            self.phrases_canvas.yview_moveto(0.0)
+
+    def _on_phrases_canvas_configure(self, event: tk.Event) -> None:
+        self.phrases_canvas.itemconfigure(self._phrases_canvas_win, width=event.width)
+        self._on_phrases_frame_configure()
+
+    def _on_phrases_mousewheel(self, event: tk.Event) -> str:
+        if self.phrases_container.winfo_reqheight() > self.phrases_canvas.winfo_height():
+            step = -1 if event.delta > 0 else 1
+            self.phrases_canvas.yview_scroll(step, "units")
+        return "break"
+
     def _rebuild_phrase_buttons(self) -> None:
         for child in self.phrases_container.winfo_children():
             child.destroy()
 
         phrases = self.engine.config.get("quickPhrases", [])
-        for idx, item in enumerate(phrases[:10]):
+        for idx, item in enumerate(phrases):
             row = idx // 2
             col = idx % 2
             cell = tk.Frame(
@@ -927,46 +1057,107 @@ class MuteBoxOverlayApp:
             msg_text = item.get("text", "")
             for w in (cell, title_lbl, body_lbl):
                 w.bind("<Button-1>", lambda _e, m=msg_text: self.engine.send_chat_message(m))
+                w.bind("<MouseWheel>", self._on_phrases_mousewheel)
             del_btn.bind("<Button-1>", lambda _e, i=pid: self._delete_phrase(i))
+            del_btn.bind("<MouseWheel>", self._on_phrases_mousewheel)
+            edit_btn.bind("<MouseWheel>", self._on_phrases_mousewheel)
+        self.phrases_container.update_idletasks()
+        self._on_phrases_frame_configure()
 
     def _edit_phrase(self, index: int) -> None:
-        original = self.engine.config["quickPhrases"][index]
+        phrases_snapshot = self.engine.config.get("quickPhrases", [])
+        if not (0 <= index < len(phrases_snapshot)):
+            return
+        original = phrases_snapshot[index]
+        phrase_id = original.get("id")
+
         dialog = tk.Toplevel(self.drawer_win, bg=BG_DARK, padx=16, pady=12)
         dialog.title("编辑快捷短语" + (f" · Alt+{index + 1}" if index < 8 else ""))
         dialog.transient(self.drawer_win)
         dialog.attributes("-topmost", True)
-        fields = []
-        for caption, key in (("按钮名称", "label"), ("发送内容", "text")):
-            tk.Label(dialog, text=caption, fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w")
-            field = tk.Entry(dialog, width=40, bg=BG_INPUT, fg=TEXT_MAIN,
-                             insertbackground=ACCENT_CYAN, font=("Microsoft YaHei UI", 10))
-            field.insert(0, original[key])
-            field.pack(fill="x", ipady=5, pady=(4, 10))
-            fields.append(field)
 
-        def save():
-            label, text = (field.get().strip() for field in fields)
+        tk.Label(dialog, text="按钮名称", fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w")
+        label_field = tk.Entry(
+            dialog,
+            width=40,
+            bg=BG_INPUT,
+            fg=TEXT_MAIN,
+            insertbackground=ACCENT_CYAN,
+            font=("Microsoft YaHei UI", 10),
+        )
+        label_field.insert(0, str(original.get("label", "")))
+        label_field.pack(fill="x", ipady=5, pady=(4, 10))
+
+        msg_header = tk.Frame(dialog, bg=BG_DARK)
+        msg_header.pack(fill="x")
+        tk.Label(msg_header, text="发送内容（Shift+Enter 换行）", fg=TEXT_MUTED, bg=BG_DARK).pack(
+            side="left"
+        )
+        counter_lbl = tk.Label(msg_header, text="0/144", fg=TEXT_DIM, bg=BG_DARK, font=("Consolas", 9))
+        counter_lbl.pack(side="right")
+
+        text_field = tk.Text(
+            dialog,
+            width=40,
+            height=3,
+            bg=BG_INPUT,
+            fg=TEXT_MAIN,
+            insertbackground=ACCENT_CYAN,
+            font=("Microsoft YaHei UI", 10),
+            wrap="word",
+        )
+        text_field.insert("1.0", str(original.get("text", "")))
+        text_field.pack(fill="x", pady=(4, 10))
+
+        def sync_counter(_event: Optional[tk.Event] = None) -> None:
+            raw = text_field.get("1.0", "end-1c")
+            if len(raw) > 144:
+                text_field.delete("1.0", tk.END)
+                text_field.insert("1.0", raw[:144])
+                raw = raw[:144]
+            counter_lbl.configure(
+                text=f"{len(raw)}/144",
+                fg=ACCENT_AMBER if len(raw) > 125 else TEXT_DIM,
+            )
+
+        text_field.bind("<KeyRelease>", sync_counter)
+        sync_counter()
+
+        def save(_event: Optional[tk.Event] = None) -> str:
+            label = label_field.get().strip()
+            text = text_field.get("1.0", "end-1c").strip()
             if not label or not text:
                 messagebox.showwarning("编辑快捷短语", "名称和内容不能为空", parent=dialog)
-                return
-            phrases = list(self.engine.config["quickPhrases"])
-            phrases[index] = dict(original, label=label, text=text)
-            self.engine.update_config({"quickPhrases": phrases})
-            self._rebuild_phrase_buttons()
+                return "break"
+            if len(text) > 144:
+                text = text[:144]
+            phrases = list(self.engine.config.get("quickPhrases", []))
+            target_idx = next(
+                (i for i, p in enumerate(phrases) if phrase_id and p.get("id") == phrase_id),
+                index if 0 <= index < len(phrases) else None,
+            )
+            if target_idx is not None:
+                phrases[target_idx] = dict(phrases[target_idx], label=label, text=text)
+                self.engine.update_config({"quickPhrases": phrases})
+                self._rebuild_phrase_buttons()
             dialog.destroy()
+            return "break"
 
         tk.Button(dialog, text="保存", command=save, bg=ACCENT_BLUE, fg="white",
                   width=9).pack(side="right")
         tk.Button(dialog, text="取消", command=dialog.destroy, bg=BG_BTN,
                   fg=TEXT_MAIN, width=9).pack(side="right", padx=8)
         dialog.bind("<Escape>", lambda _: dialog.destroy())
-        dialog.bind("<Return>", lambda _: save())
+        label_field.bind("<Return>", save)
+        text_field.bind("<Return>", save)
+        text_field.bind("<Shift-Return>", lambda _e: None)
         dialog.update_idletasks()
-        x = max(0, min(self.drawer_win.winfo_x(), self._screen_w - dialog.winfo_reqwidth() - 16))
-        y = max(30, min(self.drawer_win.winfo_y(), self._screen_h - dialog.winfo_reqheight() - 50))
+        vx, vy, vw, vh = self._get_virtual_screen_bounds()
+        x = max(vx, min(self.drawer_win.winfo_x(), vx + vw - dialog.winfo_reqwidth() - 16))
+        y = max(vy + 30, min(self.drawer_win.winfo_y(), vy + vh - dialog.winfo_reqheight() - 50))
         dialog.geometry(f"+{x}+{y}")
         dialog.grab_set()
-        fields[0].focus_force()
+        label_field.focus_force()
 
     def _add_phrase(self) -> None:
         lbl = self.new_p_label.get().strip()
@@ -979,6 +1170,7 @@ class MuteBoxOverlayApp:
         self.new_p_label.delete(0, tk.END)
         self.new_p_text.delete(0, tk.END)
         self._rebuild_phrase_buttons()
+        self.phrases_canvas.yview_moveto(1.0)
 
     def _delete_phrase(self, phrase_id: str) -> None:
         phrases = [p for p in self.engine.config.get("quickPhrases", []) if p.get("id") != phrase_id]
@@ -1045,12 +1237,19 @@ class MuteBoxOverlayApp:
                 "hybridOverlay": bool(self.var_hybrid.get()),
             }
         )
-        self.hotkeys.reload(
+        failed_hotkeys = self.hotkeys.reload(
             chat_hotkey=hk_raw,
             phrase_hotkeys=bool(self.engine.config.get("phraseHotkeysEnabled", True)),
         )
-        self.btn_pill_chat.configure(text=f"💬 {hk_raw}")
+        self._sync_hotkey_status_ui(failed_hotkeys)
         self._apply_opacity()
+        if failed_hotkeys:
+            messagebox.showwarning(
+                "快捷键冲突",
+                f"以下全局快捷键已被其他程序占用，注册失败：\n{', '.join(failed_hotkeys)}\n\n"
+                "建议更换其他快捷键（如 F8 / Ctrl+Alt+Q）。",
+                parent=self.drawer_win,
+            )
         self.btn_save_cfg.configure(text="✅ 已保存生效！", bg=ACCENT_GREEN)
         self.root.after(
             1400, lambda: self.btn_save_cfg.configure(text="💾 保存设置并立即生效", bg=ACCENT_BLUE)
@@ -1161,6 +1360,12 @@ class MuteBoxOverlayApp:
             self.root.destroy()
         except Exception:
             pass
+        if sys.platform == "win32" and isinstance(self._mutex_handle, int) and self._mutex_handle > 0:
+            try:
+                ctypes.windll.kernel32.CloseHandle(self._mutex_handle)
+            except Exception:
+                pass
+            self._mutex_handle = None
 
 
 def acquire_single_instance_mutex() -> Optional[Any]:
@@ -1178,13 +1383,19 @@ def acquire_single_instance_mutex() -> Optional[Any]:
 def run_overlay(engine: MuteBoxEngine) -> int:
     mutex = acquire_single_instance_mutex()
     if mutex is None:
+        hk_label = str(engine.config.get("chatHotkey", "Alt+Q"))
+        engine.stop()
         enable_high_dpi()
         tmp = tk.Tk()
         tmp.withdraw()
-        messagebox.showinfo("VRC-MuteBox 已在运行", "VRC-MuteBox 悬浮窗已经在屏幕右上角运行啦！\n直接按 Alt+Q 即可呼出打字条。")
+        messagebox.showinfo(
+            "VRC-MuteBox 已在运行",
+            f"VRC-MuteBox 悬浮窗已经在屏幕右上角运行啦！\n直接按 {hk_label} 即可呼出打字条。",
+        )
         tmp.destroy()
         return 0
 
+    engine.start()
     app = MuteBoxOverlayApp(engine)
     app._mutex_handle = mutex
     app.run()

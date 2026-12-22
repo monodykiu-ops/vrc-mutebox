@@ -1,6 +1,7 @@
 dist/
 build/
 *.spec
+*.exe
 mutebox_config.json
 startup_error.log
 __pycache__/

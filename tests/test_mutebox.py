@@ -5,10 +5,15 @@ Run with: `python -m unittest discover -s tests -v` (zero external dependencies)
 from __future__ import annotations
 
 import json
+import os
 import socket
+import sys
+import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
+from unittest.mock import Mock, patch
 
 from vrc_mutebox.engine import MuteBoxEngine
 from vrc_mutebox.osc import (
@@ -18,11 +23,14 @@ from vrc_mutebox.osc import (
     sanitize_vrc_chatbox_text,
 )
 from vrc_mutebox.overlay import (
+    GlobalHotkeyManager,
+    HOTKEY_ID_CHAT,
     MOD_ALT,
     MOD_CONTROL,
     MOD_SHIFT,
     MuteBoxOverlayApp,
     parse_hotkey_spec,
+    run_overlay,
 )
 from vrc_mutebox.server import create_http_server
 
@@ -164,6 +172,113 @@ class TestEngineAndHTTPServer(unittest.TestCase):
             engine.stop()
             recv_sock.close()
 
+    def test_atomic_config_save_preserves_existing_file_on_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            cfg_path = os.path.join(folder, "mutebox_config.json")
+            engine = MuteBoxEngine(config_path=cfg_path, auto_start_thread=False)
+            self.addCleanup(engine.stop)
+            engine.update_config({"customStatus": "稳定版本内容"})
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                original_raw = f.read()
+
+            with patch("vrc_mutebox.engine.json.dump", side_effect=OSError("disk full")):
+                engine.config["customStatus"] = "坏掉的内容"
+                engine.save_config()
+
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read(), original_raw)
+            leftovers = [n for n in os.listdir(folder) if n.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+    def test_static_prefix_traversal_and_config_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            web_dir = os.path.join(folder, "web")
+            sibling_dir = os.path.join(folder, "web_secret")
+            os.makedirs(web_dir)
+            os.makedirs(sibling_dir)
+            with open(os.path.join(web_dir, "index.html"), "w", encoding="utf-8") as f:
+                f.write("ok")
+            with open(os.path.join(sibling_dir, "secret.txt"), "w", encoding="utf-8") as f:
+                f.write("TOP_SECRET")
+
+            engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+            httpd = create_http_server(engine, bind_host="127.0.0.1", port=0, web_dir=web_dir)
+            http_port = httpd.server_address[1]
+            thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{http_port}"
+            try:
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(base + "/../web_secret/secret.txt", timeout=3)
+                self.assertEqual(ctx.exception.code, 404)
+
+                for bad_payload in (
+                    {"oscPort": "not-a-number"},
+                    {"oscPort": 70000},
+                    {"quickPhrases": "bad"},
+                    ["not-an-object"],
+                ):
+                    req = urllib.request.Request(
+                        base + "/api/config",
+                        data=json.dumps(bad_payload).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as err_ctx:
+                        urllib.request.urlopen(req, timeout=3)
+                    self.assertEqual(err_ctx.exception.code, 400)
+                    body = json.loads(err_ctx.exception.read().decode("utf-8"))
+                    self.assertFalse(body["ok"])
+
+                # CORS whitelist check
+                for trusted in ("http://127.0.0.1:7860", "https://monodykiu-ops.github.io"):
+                    req_ok = urllib.request.Request(base + "/api/state", headers={"Origin": trusted})
+                    with urllib.request.urlopen(req_ok, timeout=3) as resp_ok:
+                        self.assertEqual(resp_ok.headers.get("Access-Control-Allow-Origin"), trusted)
+
+                req_bad = urllib.request.Request(
+                    base + "/api/state", headers={"Origin": "https://evil.example"}
+                )
+                with urllib.request.urlopen(req_bad, timeout=3) as resp_bad:
+                    self.assertIsNone(resp_bad.headers.get("Access-Control-Allow-Origin"))
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+                engine.stop()
+
+    def test_rapid_manual_chat_is_rate_limited_and_flushed_on_tick(self) -> None:
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        self.addCleanup(engine.stop)
+        engine.update_config({"tickerEnabled": False})
+        with patch.object(engine.osc, "send_chatbox", side_effect=lambda t, **kw: (t, b"pkt")) as send_mock:
+            r1 = engine.send_chat_message("第一条")
+            self.assertFalse(r1["queued"])
+            r2 = engine.send_chat_message("第二条")
+            self.assertTrue(r2["queued"])
+            self.assertEqual(send_mock.call_count, 1)
+
+            # Still in cooldown -> should not flush yet
+            self.assertIsNone(engine.tick_once(now_ts=engine.last_osc_send_ts + 0.5))
+            self.assertEqual(send_mock.call_count, 1)
+
+            # After cooldown -> flushes queued manual message immediately
+            flushed = engine.tick_once(now_ts=engine.last_osc_send_ts + 2.0)
+            self.assertEqual(flushed, "第二条")
+            self.assertEqual(send_mock.call_count, 2)
+
+    def test_afk_toggle_triggers_immediate_ticker_refresh(self) -> None:
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        self.addCleanup(engine.stop)
+        engine.update_config({"tickerEnabled": True, "tickerIntervalSeconds": 30})
+        engine.last_ticker_ts = 1000.0
+        engine.last_osc_send_ts = 1000.0
+
+        engine.update_config({"afkEnabled": True, "afkMessage": "💤 AFK 测试"})
+        self.assertEqual(engine.last_ticker_ts, 0.0)
+        with patch.object(engine.osc, "send_chatbox", side_effect=lambda t, **kw: (t, b"pkt")):
+            out = engine.tick_once(now_ts=1002.0)
+            self.assertEqual(out, "💤 AFK 测试")
+
 
 class TestDesktopOverlay(unittest.TestCase):
     def test_hotkey_spec_parser(self) -> None:
@@ -202,18 +317,18 @@ class TestDesktopOverlay(unittest.TestCase):
                     edit.event_generate("<Button-1>")
                     app.root.update()
                     dialog = app.root.grab_current()
-                    fields = [w for w in dialog.winfo_children() if isinstance(w, tk.Entry)]
-                    self.assertEqual(fields[1].get(), original["text"])
-                    fields[1].delete(0, tk.END)
-                    fields[1].insert(0, "修改后的短语")
+                    text_field = next(w for w in dialog.winfo_children() if isinstance(w, tk.Text))
+                    self.assertEqual(text_field.get("1.0", "end-1c"), original["text"])
+                    text_field.delete("1.0", tk.END)
+                    text_field.insert("1.0", "修改后的短语\n第二行")
                     next(w for w in dialog.winfo_children()
                          if isinstance(w, tk.Button) and w.cget("text") == action).invoke()
                 engine.send_chat_message.assert_not_called()
                 app._handle_hotkey(HOTKEY_ID_PHRASE_BASE + 3)
-                engine.send_chat_message.assert_called_once_with("修改后的短语", immediate=True)
+                engine.send_chat_message.assert_called_once_with("修改后的短语\n第二行", immediate=True)
                 loaded = MuteBoxEngine(path, auto_start_thread=False)
                 self.addCleanup(loaded.stop)
-                self.assertEqual(loaded.config["quickPhrases"][2], dict(original, text="修改后的短语"))
+                self.assertEqual(loaded.config["quickPhrases"][2], dict(original, text="修改后的短语\n第二行"))
             finally:
                 app.quit()
 
@@ -260,6 +375,76 @@ class TestDesktopOverlay(unittest.TestCase):
         finally:
             app.quit()
             recv_sock.close()
+
+    def test_overlay_renders_more_than_ten_phrases(self) -> None:
+        if sys.platform != "win32" and not os.environ.get("DISPLAY"):
+            self.skipTest("No GUI display available in headless CI")
+
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        twelve = [
+            {"id": f"p{i}", "category": "互动", "label": f"短语{i}", "text": f"内容{i}"}
+            for i in range(1, 13)
+        ]
+        engine.update_config({"quickPhrases": twelve, "tickerEnabled": False})
+        app = MuteBoxOverlayApp(engine)
+        try:
+            app.toggle_drawer()
+            app.root.update()
+            self.assertEqual(len(app.phrases_container.winfo_children()), 12)
+        finally:
+            app.quit()
+
+    @unittest.skipUnless(sys.platform == "win32", "Win32 hotkey API")
+    def test_hotkey_conflict_reported_and_getmessage_error_exits(self) -> None:
+        fake_user32 = Mock()
+        fake_user32.RegisterHotKey.side_effect = lambda _hwnd, hid, _mods, _vk: 0 if hid == HOTKEY_ID_CHAT else 1
+        fake_user32.GetMessageW.return_value = -1
+        fake_kernel32 = Mock()
+        fake_kernel32.GetCurrentThreadId.return_value = 12345
+
+        mgr = GlobalHotkeyManager(lambda _hid: None)
+        with patch("vrc_mutebox.overlay.ctypes.windll.user32", fake_user32), \
+             patch("vrc_mutebox.overlay.ctypes.windll.kernel32", fake_kernel32):
+            failed = mgr.start("Alt+Q", phrase_hotkeys=False)
+            self.assertEqual(failed, ["Alt+Q"])
+            mgr._thread.join(timeout=1.0)
+            self.assertFalse(mgr._thread.is_alive())
+
+    def test_run_overlay_already_running_stops_engine_and_uses_custom_hotkey(self) -> None:
+        if sys.platform != "win32" and not os.environ.get("DISPLAY"):
+            self.skipTest("No GUI display available in headless CI")
+
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        engine.update_config({"chatHotkey": "F8"})
+        with patch("vrc_mutebox.overlay.acquire_single_instance_mutex", return_value=None), \
+             patch("vrc_mutebox.overlay.messagebox.showinfo") as mock_info, \
+             patch.object(engine, "stop", wraps=engine.stop) as mock_stop:
+            rc = run_overlay(engine)
+            self.assertEqual(rc, 0)
+            mock_stop.assert_called_once()
+            self.assertIsNone(engine._worker)
+            self.assertIn("F8", mock_info.call_args[0][1])
+
+    def test_overlay_clearing_chat_input_stops_typing_and_clamps_offscreen_pill(self) -> None:
+        if sys.platform != "win32" and not os.environ.get("DISPLAY"):
+            self.skipTest("No GUI display available in headless CI")
+
+        engine = MuteBoxEngine(config_path=None, auto_start_thread=False)
+        engine.update_config({"tickerEnabled": False, "pillX": 99999, "pillY": 99999})
+        app = MuteBoxOverlayApp(engine)
+        try:
+            app.root.update_idletasks()
+            vx, vy, vw, vh = app._get_virtual_screen_bounds()
+            self.assertLessEqual(app.pill_win.winfo_x(), vx + vw - 120)
+            self.assertLessEqual(app.pill_win.winfo_y(), vy + vh - 38)
+
+            app.show_chat_bar()
+            app.chat_var.set("你好")
+            self.assertTrue(engine.is_typing)
+            app.chat_var.set("")
+            self.assertFalse(engine.is_typing)
+        finally:
+            app.quit()
 
 
 if __name__ == "__main__":

@@ -2,6 +2,25 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.1.3] - 2026-12-22
+
+### Fixed
+- Check the single-instance mutex before starting the background OSC ticker thread, stop the engine cleanly on duplicate launch, and display the configured `chatHotkey` in the already-running dialog.
+- Replace the 10-item slice in the desktop quick-phrase drawer with a scrollable container so adding 11+ phrases remains visible and accessible.
+- Fix Win32 `GetMessageW` loop termination (`> 0`) and surface global hotkey registration conflicts on the status pill, drawer banner, and settings save dialog.
+- Write `mutebox_config.json` atomically via temporary file + `fsync` + `os.replace` to prevent config corruption on unexpected shutdown.
+- Harden static file path checks with `os.path.commonpath`, validate `/api/config` field types and ranges (returning `400` JSON on invalid input), restrict CORS to trusted local/GitHub Pages/LAN origins, and remove the stray empty `3.8` file from the repository root.
+
+### Changed
+- Buffer rapid manual chat sends during VRChat's 1.65s OSC rate-limit window and flush automatically when cooldown expires.
+- Trigger immediate status/AFK refresh after toggling AFK, enabling ticker, or editing status templates.
+- Stop `/chatbox/typing` immediately when clearing desktop chat bar text, upgrade the desktop phrase editor to a multi-line `Text` box with live `0/144` counter and ID-based saving, and clamp/drag overlays across Win32 virtual multi-monitor bounds.
+- Upgrade the Web panel with dynamic version display, DOM-safe OSC log rendering, multi-client config sync, and automatic disconnect fallback on backend shutdown.
+- Expand desktop music player detection (`VLC`, `LX Music`, `YesPlayMusic`, `PotPlayer`) and title suffix cleanup.
+
+### Tests
+- Expanded automated test suite to 20 tests covering atomic config writes, path traversal/CORS/API validation, hotkey conflicts, scrollable phrases, rate-limited chat flushing, immediate AFK refresh, multi-line editing, and multi-monitor clamping.
+
 ## [2.1.2] - 2026-12-19
 
 ### Added

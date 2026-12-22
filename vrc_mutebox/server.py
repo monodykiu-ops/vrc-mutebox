@@ -5,6 +5,7 @@ or smartphone remote control over LAN (--lan).
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import mimetypes
 import os
@@ -16,6 +17,30 @@ from urllib.parse import urlparse
 
 from .engine import MuteBoxEngine
 from .paths import get_resource_dir
+
+ALLOWED_CORS_ORIGINS = {
+    "https://monodykiu-ops.github.io",
+}
+
+
+def _is_allowed_cors_origin(origin: Optional[str], allow_lan: bool = False) -> bool:
+    if not origin:
+        return False
+    if origin in ALLOWED_CORS_ORIGINS:
+        return True
+    parsed = urlparse(origin)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "::1"):
+        return True
+    if allow_lan:
+        try:
+            ip = ipaddress.ip_address(host)
+            return ip.is_private or ip.is_loopback
+        except ValueError:
+            return False
+    return False
 
 
 def get_lan_ip() -> str:
@@ -38,10 +63,20 @@ def create_http_server(
     root_dir = get_resource_dir()
     static_dir = os.path.abspath(web_dir or os.path.join(root_dir, "web"))
 
+    allow_lan_cors = bind_host == "0.0.0.0"
+
     class MuteBoxHandler(BaseHTTPRequestHandler):
         def log_message(self, _format: str, *_args: Any) -> None:
             # Keep console clean from 1Hz polling noise
             pass
+
+        def _send_cors_headers(self) -> None:
+            origin = self.headers.get("Origin")
+            if _is_allowed_cors_origin(origin, allow_lan=allow_lan_cors):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
         def _send_json(self, payload: Dict[str, Any], status: int = 200) -> None:
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -49,17 +84,13 @@ def create_http_server(
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self._send_cors_headers()
             self.end_headers()
             self.wfile.write(raw)
 
         def do_OPTIONS(self) -> None:
             self.send_response(HTTPStatus.NO_CONTENT)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self._send_cors_headers()
             self.end_headers()
 
         def _read_json_body(self) -> Dict[str, Any]:
@@ -67,14 +98,21 @@ def create_http_server(
             if length <= 0:
                 return {}
             body = self.rfile.read(min(length, 262144))
-            return json.loads(body.decode("utf-8"))
+            parsed = json.loads(body.decode("utf-8"))
+            if not isinstance(parsed, dict):
+                raise ValueError("JSON body must be an object")
+            return parsed
 
         def _serve_static(self, rel_path: str) -> None:
             if rel_path in ("", "/"):
                 rel_path = "index.html"
             clean_rel = os.path.normpath(rel_path.lstrip("/"))
             full_path = os.path.abspath(os.path.join(static_dir, clean_rel))
-            if not full_path.startswith(static_dir) or not os.path.isfile(full_path):
+            try:
+                is_inside = os.path.commonpath([static_dir, full_path]) == static_dir
+            except ValueError:
+                is_inside = False
+            if not is_inside or not os.path.isfile(full_path):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
                 return
 
@@ -130,7 +168,11 @@ def create_http_server(
                 return
 
             if parsed.path == "/api/config":
-                state = engine.update_config(body)
+                try:
+                    state = engine.update_config(body)
+                except (ValueError, TypeError) as err:
+                    self._send_json({"ok": False, "error": str(err)}, status=400)
+                    return
                 self._send_json({"ok": True, **state})
                 return
 

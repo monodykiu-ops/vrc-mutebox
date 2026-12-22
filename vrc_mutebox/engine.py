@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import tempfile
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -13,7 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .osc import VRCOSCClient, sanitize_vrc_chatbox_text
 from .sensors import detect_playing_music, detect_safe_foreground_status
 
-VERSION = "2.1.2"
+VERSION = "2.1.3"
 
 # Minimum seconds between /chatbox/input sends to respect VRChat's official spam filter
 MIN_OSC_INTERVAL_SEC = 1.65
@@ -86,6 +87,7 @@ class MuteBoxEngine:
 
         self.history: List[Dict[str, Any]] = []
         self.osc_logs: List[Dict[str, Any]] = []
+        self._pending_chat: Optional[Tuple[str, bool, bool]] = None
 
         self.drawer_open = False
         self._web_watch_until = 0.0
@@ -109,12 +111,26 @@ class MuteBoxEngine:
     def save_config(self) -> None:
         if not self.config_path:
             return
+        tmp_path: Optional[str] = None
         try:
-            os.makedirs(os.path.dirname(os.path.abspath(self.config_path)), exist_ok=True)
-            with open(self.config_path, "w", encoding="utf-8") as f:
+            abs_path = os.path.abspath(self.config_path)
+            parent_dir = os.path.dirname(abs_path)
+            os.makedirs(parent_dir, exist_ok=True)
+            fd, tmp_path = tempfile.mkstemp(
+                prefix=".mutebox_cfg_", suffix=".tmp", dir=parent_dir
+            )
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(self.config, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, abs_path)
+            tmp_path = None
         except Exception:
-            pass
+            if tmp_path:
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
 
     def start(self) -> None:
         if self._worker and self._worker.is_alive():
@@ -186,6 +202,42 @@ class MuteBoxEngine:
             self._record_osc_log("/chatbox/typing", f"typing={self.is_typing}", len(pkt))
             return {"ok": True, "isTyping": self.is_typing}
 
+    def _dispatch_chat_now(
+        self,
+        clean_msg: str,
+        use_notify: bool,
+        immediate: bool,
+        now: float,
+    ) -> Tuple[str, bytes]:
+        outgoing = clean_msg
+        if self.config.get("tickerEnabled") and self.config.get("hybridOverlay"):
+            status_line = self._build_current_status_line(now, advance_cursor=False)
+            if status_line:
+                outgoing = f"{clean_msg}\n{status_line}"
+
+        final_text, pkt = self.osc.send_chatbox(
+            outgoing, immediate=immediate, notify=use_notify
+        )
+        self.last_osc_send_ts = now
+        self.current_bubble_text = final_text
+
+        self.history.insert(
+            0,
+            {
+                "time": datetime.datetime.now().strftime("%H:%M:%S"),
+                "text": clean_msg,
+            },
+        )
+        if len(self.history) > 25:
+            self.history.pop()
+
+        self._record_osc_log(
+            "/chatbox/input",
+            f"{final_text!r} (notify={use_notify})",
+            len(pkt),
+        )
+        return final_text, pkt
+
     def send_chat_message(
         self,
         text: str,
@@ -210,43 +262,38 @@ class MuteBoxEngine:
             # Turn off typing bubble once message is sent
             if self.is_typing:
                 self.is_typing = False
+                self.typing_expire_ts = 0.0
+                self._typing_sent_at = time.monotonic()
                 self.osc.send_typing(False)
 
-            outgoing = clean_msg
-            if self.config.get("tickerEnabled") and self.config.get("hybridOverlay"):
-                status_line = self._build_current_status_line(now, advance_cursor=False)
-                if status_line:
-                    outgoing = f"{clean_msg}\n{status_line}"
+            elapsed = now - self.last_osc_send_ts
+            if self.last_osc_send_ts > 0.0 and elapsed < MIN_OSC_INTERVAL_SEC:
+                self._pending_chat = (clean_msg, use_notify, immediate)
+                preview = clean_msg
+                if self.config.get("tickerEnabled") and self.config.get("hybridOverlay"):
+                    status_line = self._build_current_status_line(now, advance_cursor=False)
+                    if status_line:
+                        preview = f"{clean_msg}\n{status_line}"
+                return {
+                    "ok": True,
+                    "queued": True,
+                    "sentText": sanitize_vrc_chatbox_text(preview),
+                    "holdSeconds": hold_sec,
+                    "retryAfter": round(MIN_OSC_INTERVAL_SEC - elapsed, 2),
+                }
 
-            final_text, pkt = self.osc.send_chatbox(
-                outgoing, immediate=immediate, notify=use_notify
-            )
-            self.last_osc_send_ts = now
-            self.current_bubble_text = final_text
-
-            self.history.insert(
-                0,
-                {
-                    "time": datetime.datetime.now().strftime("%H:%M:%S"),
-                    "text": clean_msg,
-                },
-            )
-            if len(self.history) > 25:
-                self.history.pop()
-
-            self._record_osc_log(
-                "/chatbox/input",
-                f"{final_text!r} (notify={use_notify})",
-                len(pkt),
-            )
+            self._pending_chat = None
+            final_text, _pkt = self._dispatch_chat_now(clean_msg, use_notify, immediate, now)
             return {
                 "ok": True,
+                "queued": False,
                 "sentText": final_text,
                 "holdSeconds": hold_sec,
             }
 
     def clear_bubble(self) -> Dict[str, Any]:
         with self._lock:
+            self._pending_chat = None
             self.active_chat_message = ""
             self.chat_hold_until_ts = 0.0
             self.current_bubble_text = ""
@@ -261,12 +308,111 @@ class MuteBoxEngine:
             self._record_osc_log(f"/avatar/parameters/{name}", f"val={value!r}", len(pkt))
             return {"ok": True, "param": name, "value": value}
 
+    @staticmethod
+    def _validate_config_patch(patch: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(patch, dict):
+            raise ValueError("Config patch must be a JSON object")
+
+        cleaned: Dict[str, Any] = {}
+        bool_keys = {
+            "notifySoundOnChat",
+            "hybridOverlay",
+            "tickerEnabled",
+            "afkEnabled",
+            "syncAfkAvatarParam",
+            "phraseHotkeysEnabled",
+        }
+        str_keys = {
+            "oscHost",
+            "customStatus",
+            "manualMusic",
+            "afkMessage",
+            "afkAvatarParam",
+            "chatHotkey",
+        }
+
+        for key, val in patch.items():
+            if key not in DEFAULT_CONFIG:
+                continue
+            if key in bool_keys:
+                if not isinstance(val, bool):
+                    raise ValueError(f"Field '{key}' must be a boolean")
+                cleaned[key] = val
+            elif key in str_keys:
+                if not isinstance(val, str):
+                    raise ValueError(f"Field '{key}' must be a string")
+                cleaned[key] = val
+            elif key == "oscPort":
+                if isinstance(val, bool) or not isinstance(val, (int, float, str)):
+                    raise ValueError("Field 'oscPort' must be an integer between 1 and 65535")
+                try:
+                    port = int(val)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Field 'oscPort' must be an integer between 1 and 65535") from exc
+                if not (1 <= port <= 65535):
+                    raise ValueError("Field 'oscPort' must be between 1 and 65535")
+                cleaned[key] = port
+            elif key in ("chatHoldSeconds", "tickerIntervalSeconds"):
+                if isinstance(val, bool) or not isinstance(val, (int, float, str)):
+                    raise ValueError(f"Field '{key}' must be a number")
+                try:
+                    num = int(float(val))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"Field '{key}' must be a number") from exc
+                cleaned[key] = max(3, num)
+            elif key == "overlayOpacity":
+                if isinstance(val, bool) or not isinstance(val, (int, float, str)):
+                    raise ValueError("Field 'overlayOpacity' must be a number")
+                try:
+                    alpha = float(val)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Field 'overlayOpacity' must be a number") from exc
+                cleaned[key] = round(max(0.3, min(1.0, alpha)), 2)
+            elif key == "pillX":
+                if val is None:
+                    cleaned[key] = None
+                elif isinstance(val, bool) or not isinstance(val, int):
+                    raise ValueError("Field 'pillX' must be an integer or null")
+                else:
+                    cleaned[key] = val
+            elif key == "pillY":
+                if isinstance(val, bool) or not isinstance(val, int):
+                    raise ValueError("Field 'pillY' must be an integer")
+                cleaned[key] = val
+            elif key == "templates":
+                if not isinstance(val, list) or not all(isinstance(t, str) for t in val):
+                    raise ValueError("Field 'templates' must be a list of strings")
+                cleaned[key] = val
+            elif key == "quickPhrases":
+                if not isinstance(val, list):
+                    raise ValueError("Field 'quickPhrases' must be a list")
+                normalized_phrases: List[Dict[str, str]] = []
+                for idx, item in enumerate(val):
+                    if not isinstance(item, dict):
+                        raise ValueError("Each quick phrase must be an object")
+                    label = item.get("label")
+                    text = item.get("text")
+                    if not isinstance(label, str) or not isinstance(text, str):
+                        raise ValueError("Quick phrase 'label' and 'text' must be strings")
+                    normalized_phrases.append(
+                        {
+                            "id": str(item.get("id") or f"p_{idx + 1}"),
+                            "category": str(item.get("category") or "互动"),
+                            "label": label,
+                            "text": text,
+                        }
+                    )
+                cleaned[key] = normalized_phrases
+            else:
+                cleaned[key] = val
+        return cleaned
+
     def update_config(self, patch: Dict[str, Any]) -> Dict[str, Any]:
+        validated = self._validate_config_patch(patch)
         with self._lock:
             prev_afk = bool(self.config.get("afkEnabled"))
-            for key, val in patch.items():
-                if key in DEFAULT_CONFIG:
-                    self.config[key] = val
+            for key, val in validated.items():
+                self.config[key] = val
 
             self.osc.update_target(
                 str(self.config.get("oscHost", "127.0.0.1")),
@@ -276,12 +422,18 @@ class MuteBoxEngine:
             now_afk = bool(self.config.get("afkEnabled"))
             if now_afk and not prev_afk:
                 self.afk_started_ts = time.time()
+                self.last_ticker_ts = 0.0
                 if self.config.get("syncAfkAvatarParam") and self.config.get("afkAvatarParam"):
                     self.trigger_avatar_param(self.config["afkAvatarParam"], True)
             elif not now_afk and prev_afk:
                 self.afk_started_ts = None
+                self.last_ticker_ts = 0.0
                 if self.config.get("syncAfkAvatarParam") and self.config.get("afkAvatarParam"):
                     self.trigger_avatar_param(self.config["afkAvatarParam"], False)
+
+            refresh_keys = {"tickerEnabled", "customStatus", "manualMusic", "templates", "afkMessage"}
+            if any(k in validated for k in refresh_keys):
+                self.last_ticker_ts = 0.0
 
             self.save_config()
             return self.get_state()
@@ -328,6 +480,15 @@ class MuteBoxEngine:
                 self.is_typing = False
                 pkt = self.osc.send_typing(False)
                 self._record_osc_log("/chatbox/typing", "typing=False (idle)", len(pkt))
+
+            # Flush rate-limited manual chat message as soon as cooldown allows
+            if self._pending_chat is not None:
+                if now - self.last_osc_send_ts < MIN_OSC_INTERVAL_SEC:
+                    return None
+                clean_msg, use_notify, immediate = self._pending_chat
+                self._pending_chat = None
+                final_text, _pkt = self._dispatch_chat_now(clean_msg, use_notify, immediate, now)
+                return final_text
 
             # Clear expired chat hold message
             if self.active_chat_message and now >= self.chat_hold_until_ts:
