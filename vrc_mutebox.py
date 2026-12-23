@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VRC-MuteBox v2.1.3 CLI & Standalone Executable Entrypoint
+VRC-MuteBox v2.1.4 CLI & Standalone Executable Entrypoint
 Compatible with both Python source execution and PyInstaller `--onefile --windowed` `.exe` builds.
 """
 from __future__ import annotations

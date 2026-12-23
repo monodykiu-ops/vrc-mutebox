@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .osc import VRCOSCClient, sanitize_vrc_chatbox_text
 from .sensors import detect_playing_music, detect_safe_foreground_status
 
-VERSION = "2.1.3"
+VERSION = "2.1.4"
 
 # Minimum seconds between /chatbox/input sends to respect VRChat's official spam filter
 MIN_OSC_INTERVAL_SEC = 1.65

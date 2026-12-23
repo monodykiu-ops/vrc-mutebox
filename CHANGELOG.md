@@ -2,6 +2,15 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.1.4] - 2026-12-23
+
+### Fixed
+- Pin the **Save Settings** button (`💾 保存设置并立即生效`) to the bottom of the desktop Settings tab and wrap the settings fields in a scrollable container with dynamic drawer height, preventing the button and AFK/hybrid controls from being clipped on high-DPI displays.
+- Bind `Enter` on single-line settings inputs (including AFK message) to save immediately.
+
+### Tests
+- Added `test_settings_save_button_visible_and_persists_afk_message` verifying save button visibility inside the drawer and AFK message persistence (21 tests total).
+
 ## [2.1.3] - 2026-12-22
 
 ### Fixed

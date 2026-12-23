@@ -446,6 +446,40 @@ class TestDesktopOverlay(unittest.TestCase):
         finally:
             app.quit()
 
+    def test_settings_save_button_visible_and_persists_afk_message(self) -> None:
+        if sys.platform != "win32" and not os.environ.get("DISPLAY"):
+            self.skipTest("No GUI display available in headless CI")
+
+        with tempfile.TemporaryDirectory() as folder:
+            cfg_path = os.path.join(folder, "mutebox_config.json")
+            engine = MuteBoxEngine(config_path=cfg_path, auto_start_thread=False)
+            engine.update_config({"tickerEnabled": False})
+            app = MuteBoxOverlayApp(engine)
+            try:
+                app.toggle_drawer()
+                app._switch_tab("settings")
+                app.root.update()
+
+                self.assertTrue(app.btn_save_cfg.winfo_ismapped())
+                btn_bottom = (
+                    app.btn_save_cfg.winfo_rooty()
+                    + app.btn_save_cfg.winfo_height()
+                    - app.drawer_win.winfo_rooty()
+                )
+                self.assertLessEqual(btn_bottom, app.drawer_win.winfo_height())
+
+                app.ent_afk_msg.delete(0, "end")
+                app.ent_afk_msg.insert(0, "🍵 出去买杯奶茶 ({afk_duration})")
+                app.btn_save_cfg.event_generate("<Button-1>")
+                app.root.update()
+
+                self.assertEqual(engine.config["afkMessage"], "🍵 出去买杯奶茶 ({afk_duration})")
+                reloaded = MuteBoxEngine(config_path=cfg_path, auto_start_thread=False)
+                self.addCleanup(reloaded.stop)
+                self.assertEqual(reloaded.config["afkMessage"], "🍵 出去买杯奶茶 ({afk_duration})")
+            finally:
+                app.quit()
+
 
 if __name__ == "__main__":
     unittest.main()

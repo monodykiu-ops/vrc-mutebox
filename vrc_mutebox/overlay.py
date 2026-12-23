@@ -817,13 +817,53 @@ class MuteBoxOverlayApp:
         btn_add_p.pack(side="right")
         btn_add_p.bind("<Button-1>", lambda _e: self._add_phrase())
 
-        # Panel 2: Settings Form
+        # Panel 2: Settings Form (pinned Save button at bottom + scrollable fields above)
         self.panel_settings = tk.Frame(self.drawer_body, bg=BG_DARK)
 
+        self.btn_save_cfg = tk.Label(
+            self.panel_settings,
+            text="💾 保存设置并立即生效",
+            fg="#ffffff",
+            bg=ACCENT_BLUE,
+            pady=7,
+            font=("Microsoft YaHei UI", 9, "bold"),
+            cursor="hand2",
+        )
+        self.btn_save_cfg.pack(side="bottom", fill="x", pady=(8, 0))
+        self.btn_save_cfg.bind("<Button-1>", lambda _e: self._save_settings_form())
+
+        settings_scroll_wrap = tk.Frame(self.panel_settings, bg=BG_DARK)
+        settings_scroll_wrap.pack(side="top", fill="both", expand=True)
+
+        self.settings_canvas = tk.Canvas(
+            settings_scroll_wrap,
+            bg=BG_DARK,
+            highlightthickness=0,
+            bd=0,
+        )
+        self.settings_scrollbar = tk.Scrollbar(
+            settings_scroll_wrap,
+            orient="vertical",
+            command=self.settings_canvas.yview,
+        )
+        self.settings_canvas.configure(yscrollcommand=self.settings_scrollbar.set)
+        self.settings_canvas.pack(side="left", fill="both", expand=True)
+
+        self.settings_container = tk.Frame(self.settings_canvas, bg=BG_DARK)
+        self._settings_canvas_win = self.settings_canvas.create_window(
+            (0, 0), window=self.settings_container, anchor="nw"
+        )
+        self.settings_container.bind("<Configure>", self._on_settings_frame_configure)
+        self.settings_canvas.bind("<Configure>", self._on_settings_canvas_configure)
+        self.settings_canvas.bind("<MouseWheel>", self._on_settings_mousewheel)
+        self.settings_container.bind("<MouseWheel>", self._on_settings_mousewheel)
+
         def make_field(parent: tk.Misc, label_txt: str) -> tk.Entry:
-            tk.Label(
+            lbl = tk.Label(
                 parent, text=label_txt, fg=TEXT_MUTED, bg=BG_DARK, anchor="w", font=("Microsoft YaHei UI", 8)
-            ).pack(fill="x", pady=(4, 1))
+            )
+            lbl.pack(fill="x", pady=(4, 1))
+            lbl.bind("<MouseWheel>", self._on_settings_mousewheel)
             ent = tk.Entry(
                 parent,
                 bg=BG_INPUT,
@@ -835,9 +875,11 @@ class MuteBoxOverlayApp:
                 font=("Microsoft YaHei UI", 9),
             )
             ent.pack(fill="x", ipady=3)
+            ent.bind("<Return>", lambda _e: self._save_settings_form())
+            ent.bind("<MouseWheel>", self._on_settings_mousewheel)
             return ent
 
-        row_hk = tk.Frame(self.panel_settings, bg=BG_DARK)
+        row_hk = tk.Frame(self.settings_container, bg=BG_DARK)
         row_hk.pack(fill="x", pady=(2, 2))
         col_hk1 = tk.Frame(row_hk, bg=BG_DARK)
         col_hk1.pack(side="left", fill="x", expand=True, padx=(0, 6))
@@ -847,20 +889,22 @@ class MuteBoxOverlayApp:
         col_hk2.pack(side="left", fill="x", expand=True)
         self.ent_opacity = make_field(col_hk2, "悬浮窗透明度 (0.60 ~ 1.0)")
 
-        self.ent_custom = make_field(self.panel_settings, "常驻签名 {custom}")
-        self.ent_music = make_field(self.panel_settings, "手动覆盖歌名 (留空自动抓网易云/QQ/Spotify)")
+        self.ent_custom = make_field(self.settings_container, "常驻签名 {custom}")
+        self.ent_music = make_field(self.settings_container, "手动覆盖歌名 (留空自动抓网易云/QQ/Spotify)")
 
-        tk.Label(
-            self.panel_settings,
+        tpl_lbl = tk.Label(
+            self.settings_container,
             text="轮播模板 (每行一条，支持 {custom} {music} {time} {focus})",
             fg=TEXT_MUTED,
             bg=BG_DARK,
             anchor="w",
             font=("Microsoft YaHei UI", 8),
-        ).pack(fill="x", pady=(5, 1))
+        )
+        tpl_lbl.pack(fill="x", pady=(5, 1))
+        tpl_lbl.bind("<MouseWheel>", self._on_settings_mousewheel)
 
         self.txt_templates = tk.Text(
-            self.panel_settings,
+            self.settings_container,
             height=3,
             bg=BG_INPUT,
             fg=TEXT_MAIN,
@@ -872,7 +916,7 @@ class MuteBoxOverlayApp:
         )
         self.txt_templates.pack(fill="x")
 
-        row_nums = tk.Frame(self.panel_settings, bg=BG_DARK)
+        row_nums = tk.Frame(self.settings_container, bg=BG_DARK)
         row_nums.pack(fill="x", pady=(2, 2))
         c1 = tk.Frame(row_nums, bg=BG_DARK)
         c1.pack(side="left", fill="x", expand=True, padx=(0, 6))
@@ -882,11 +926,11 @@ class MuteBoxOverlayApp:
         c2.pack(side="left", fill="x", expand=True)
         self.ent_hold = make_field(c2, "聊天驻留时长 (秒)")
 
-        self.ent_afk_msg = make_field(self.panel_settings, "AFK 挂机文案 (支持 {afk_duration})")
+        self.ent_afk_msg = make_field(self.settings_container, "AFK 挂机文案 (支持 {afk_duration})")
 
         self.var_hybrid = tk.BooleanVar(value=True)
         chk_hyb = tk.Checkbutton(
-            self.panel_settings,
+            self.settings_container,
             text="双行融合模式（发聊天时第 2 行保留音乐/状态）",
             variable=self.var_hybrid,
             fg=TEXT_MUTED,
@@ -897,25 +941,43 @@ class MuteBoxOverlayApp:
             font=("Microsoft YaHei UI", 8),
         )
         chk_hyb.pack(anchor="w", pady=(5, 4))
-
-        self.btn_save_cfg = tk.Label(
-            self.panel_settings,
-            text="💾 保存设置并立即生效",
-            fg="#ffffff",
-            bg=ACCENT_BLUE,
-            pady=6,
-            font=("Microsoft YaHei UI", 9, "bold"),
-            cursor="hand2",
-        )
-        self.btn_save_cfg.pack(fill="x", pady=(4, 2))
-        self.btn_save_cfg.bind("<Button-1>", lambda _e: self._save_settings_form())
+        chk_hyb.bind("<MouseWheel>", self._on_settings_mousewheel)
 
         self._populate_settings_form()
         self._rebuild_phrase_buttons()
 
+    def _on_settings_frame_configure(self, _event: Optional[tk.Event] = None) -> None:
+        self.settings_canvas.configure(scrollregion=self.settings_canvas.bbox("all"))
+        req_h = self.settings_container.winfo_reqheight()
+        vis_h = self.settings_canvas.winfo_height()
+        if vis_h > 1 and req_h > vis_h:
+            if not self.settings_scrollbar.winfo_ismapped():
+                self.settings_scrollbar.pack(side="right", fill="y")
+        else:
+            if self.settings_scrollbar.winfo_ismapped():
+                self.settings_scrollbar.pack_forget()
+            self.settings_canvas.yview_moveto(0.0)
+
+    def _on_settings_canvas_configure(self, event: tk.Event) -> None:
+        self.settings_canvas.itemconfigure(self._settings_canvas_win, width=event.width)
+        self._on_settings_frame_configure()
+
+    def _on_settings_mousewheel(self, event: tk.Event) -> str:
+        if self.settings_container.winfo_reqheight() > self.settings_canvas.winfo_height():
+            step = -1 if event.delta > 0 else 1
+            self.settings_canvas.yview_scroll(step, "units")
+        return "break"
+
     def _position_drawer_under_pill(self) -> None:
-        dw, dh = 406, 465
         vx, vy, vw, vh = self._get_virtual_screen_bounds()
+        dw = 406
+        max_h = max(465, min(620, vh - 80))
+        if self._active_tab == "settings":
+            self.drawer_win.update_idletasks()
+            needed = self.settings_container.winfo_reqheight() + 150
+            dh = max(465, min(needed, max_h))
+        else:
+            dh = 465
         px = self.pill_win.winfo_x()
         py = self.pill_win.winfo_y()
         dx = max(vx + 8, min(px, vx + vw - dw - 8))
@@ -946,12 +1008,18 @@ class MuteBoxOverlayApp:
             self.tab_btn_phrases.configure(fg=ACCENT_CYAN, bg=BG_BTN)
             self.tab_btn_settings.configure(fg=TEXT_MUTED, bg=BG_CARD)
             self._rebuild_phrase_buttons()
+            if self._drawer_open:
+                self._position_drawer_under_pill()
         else:
             self.panel_phrases.pack_forget()
             self.panel_settings.pack(fill="both", expand=True)
             self.tab_btn_settings.configure(fg=ACCENT_CYAN, bg=BG_BTN)
             self.tab_btn_phrases.configure(fg=TEXT_MUTED, bg=BG_CARD)
             self._populate_settings_form()
+            if self._drawer_open:
+                self._position_drawer_under_pill()
+                self.drawer_win.update_idletasks()
+                self._on_settings_frame_configure()
 
     def _sync_hotkey_status_ui(self, failed_hotkeys: List[str]) -> None:
         hk_label = str(self.engine.config.get("chatHotkey", "Alt+Q"))
