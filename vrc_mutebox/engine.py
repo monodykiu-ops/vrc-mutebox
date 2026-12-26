@@ -11,10 +11,11 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+from .i18n import SUPPORTED_LANGUAGES
 from .osc import VRCOSCClient, sanitize_vrc_chatbox_text
 from .sensors import detect_playing_music, detect_safe_foreground_status, shutdown_music_sensors
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 
 # Minimum seconds between /chatbox/input sends to respect VRChat's official spam filter
 MIN_OSC_INTERVAL_SEC = 1.65
@@ -382,8 +383,8 @@ class MuteBoxEngine:
                     raise ValueError("Field 'pillY' must be an integer")
                 cleaned[key] = val
             elif key == "language":
-                if not isinstance(val, str) or val.lower() not in ("zh", "en"):
-                    raise ValueError("Field 'language' must be 'zh' or 'en'")
+                if not isinstance(val, str) or val.lower() not in SUPPORTED_LANGUAGES:
+                    raise ValueError("Field 'language' must be 'zh', 'en', or 'ja'")
                 cleaned[key] = val.lower()
             elif key == "templates":
                 if not isinstance(val, list) or not all(isinstance(t, str) for t in val):

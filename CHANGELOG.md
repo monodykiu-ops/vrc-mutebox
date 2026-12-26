@@ -2,6 +2,11 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.2.1] - 2026-12-26
+
+### Added
+- **Japanese UI Support (`日本語`)**: Expanded `vrc_mutebox/i18n.py` and Web UI to support 1-click **Chinese / English / Japanese (`中文` → `English` → `日本語`)** live switching with full persistence across desktop overlay and Web console.
+
 ## [2.2.0] - 2026-12-26
 
 ### Added

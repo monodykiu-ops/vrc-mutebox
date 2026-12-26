@@ -501,11 +501,18 @@ class TestDesktopOverlay(unittest.TestCase):
                 self.assertEqual(engine.config["language"], "en")
                 self.assertEqual(app.btn_drawer_toggle.cget("text"), "⚙ Panel")
                 self.assertEqual(app.btn_save_cfg.cget("text"), "💾 Save & Apply")
+                self.assertEqual(app.btn_t_lang.cget("text"), "🌐 日本語")
+
+                app._toggle_language()
+                app.root.update()
+                self.assertEqual(engine.config["language"], "ja")
+                self.assertEqual(app.btn_drawer_toggle.cget("text"), "⚙ パネル")
+                self.assertEqual(app.btn_save_cfg.cget("text"), "💾 保存して適用")
                 self.assertEqual(app.btn_t_lang.cget("text"), "🌐 中文")
 
                 reloaded = MuteBoxEngine(config_path=cfg_path, auto_start_thread=False)
                 self.addCleanup(reloaded.stop)
-                self.assertEqual(reloaded.config["language"], "en")
+                self.assertEqual(reloaded.config["language"], "ja")
             finally:
                 app.quit()
 

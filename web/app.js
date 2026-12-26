@@ -89,7 +89,7 @@
       errSave: '保存失败，请检查连接后重试'
     },
     en: {
-      langBtn: '🌐 中文',
+      langBtn: '🌐 日本語',
       subtitle: 'Lightweight VRChat OSC Chatbox & Music Status Console for Mute Players',
       connChecking: 'Detecting local OSC service…',
       connLive: 'Connected to local OSC engine',
@@ -145,11 +145,72 @@
       gaugeLines: 'lines',
       errEmpty: 'Label and message cannot be empty.',
       errSave: 'Save failed. Please check local backend connection.'
+    },
+    ja: {
+      langBtn: '🌐 中文',
+      subtitle: 'VRChat 無言勢・デスクトップ勢向け軽量 OSC チャットボックス＆曲名表示ツール',
+      connChecking: 'ローカル OSC サービスを確認中…',
+      connLive: 'ローカル OSC エンジン接続済み',
+      connSim: 'オンラインシミュレーター（ローカル未接続）',
+      simBanner: '⚠️ ローカルの OSC バックエンドに接続されていません。ローカルで VRC-MuteBox (--web) を起動すると自動接続します。',
+      stageTag: '🥽 VRChat 頭上チャットボックス プレビュー',
+      btnTest: '🧪 テスト送信',
+      btnClear: 'チャット消去',
+      bubbleEmpty: '（頭上チャットは空です。文字を入力するか下の定型文をクリックしてください）',
+      holdPrefix: 'チャット優先表示 ',
+      mirrorTip: '💡 自分のチャットが見えない場合：VRChat では一人称視点で自分の吹き出しは表示されません。ワールドの鏡または Action Menu（R）→ Options → Personal Mirror で確認できます！',
+      composerTag: '⌨️ リアルタイム入力（入力中は頭上に「・・・」を表示）',
+      notifySfx: '🔔 通知音を鳴らす',
+      chatPlaceholder: 'メッセージを入力（Enter で即送信、Shift+Enter で改行）…',
+      btnSend: '送信 ↵',
+      kaoHint: '顔文字：',
+      afkOn: '💤 離席モード中（クリックで解除）',
+      afkOff: '💤 離席モード ON',
+      tickerOn: '🎵 ステータス・曲名ローテーション実行中',
+      tickerOff: '🎵 ステータス・曲名自動表示を ON',
+      btnKbSend: '⌨️ ゲーム内キーボードへ入力',
+      phraseTag: '⚡ 定型文ショートカット（クリックで即送信）',
+      catAll: 'すべて',
+      catGreet: 'あいさつ',
+      catInteract: '交流',
+      catStatus: '状態',
+      editTitle: '定型文を編集',
+      editLabel: 'ボタン名',
+      editText: '送信テキスト',
+      btnCancel: 'キャンセル',
+      btnSave: '保存',
+      btnEdit: '編集',
+      npLabelPh: 'ボタン名（例：🙏 ありがとう）',
+      npTextPh: '送信内容（例：ありがとうございます！(≧▽≦)/）',
+      btnAddPhrase: '+ 定型文を追加',
+      settingsTag: '🎵 曲名自動取得 & ローテーション設定',
+      noPlayer: '再生中のメディアなし',
+      lblCustom: 'カスタムステータス {custom}',
+      lblMusic: '曲名の手動上書き（空欄で自動取得）',
+      musicPh: '空欄にすると再生中の曲を自動取得します…',
+      lblTemplates: 'ローテーションテンプレート（1行1件：{music} {time} {focus} {custom}）',
+      lblInterval: '更新間隔（秒・4秒以上）',
+      lblHold: 'チャット優先表示時間（秒）',
+      lblHybrid: '2行ハイブリッド表示（チャット送信時も2行目に曲・状態を残す）',
+      lblAfkMsg: '離席メッセージ（{afk_duration} で経過時間を自動表示）',
+      lblSyncAfk: '離席時にアバター Bool パラメーターを同期：',
+      btnSaveConfig: '💾 設定を保存して適用',
+      historyTag: '🕒 送信履歴（クリックで再送）',
+      historyEmpty: '送信履歴はまだありません',
+      oscTag: '📡 OSC UDP パケットモニター',
+      oscEmpty: 'OSC パケット待機中…',
+      gaugeChars: '文字',
+      gaugeLines: '行',
+      errEmpty: 'ボタン名と送信内容を入力してください。',
+      errSave: '保存に失敗しました。ローカル接続を確認してください。'
     }
   };
 
+  const LANG_ORDER = ['zh', 'en', 'ja'];
+
   function getLang() {
-    return state.config && state.config.language === 'en' ? 'en' : 'zh';
+    const cur = state.config && state.config.language;
+    return LANG_ORDER.indexOf(cur) !== -1 ? cur : 'zh';
   }
 
   function tr(key) {
@@ -158,7 +219,8 @@
   }
 
   function applyStaticI18n() {
-    document.documentElement.lang = getLang() === 'en' ? 'en' : 'zh-CN';
+    const lang = getLang();
+    document.documentElement.lang = lang === 'en' ? 'en' : lang === 'ja' ? 'ja' : 'zh-CN';
     const langBtn = document.getElementById('btn-lang-toggle');
     if (langBtn) langBtn.textContent = tr('langBtn');
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
@@ -721,7 +783,8 @@
   const btnLangToggleEl = document.getElementById('btn-lang-toggle');
   if (btnLangToggleEl) {
     btnLangToggleEl.addEventListener('click', function () {
-      const nextLang = getLang() === 'en' ? 'zh' : 'en';
+      const idx = LANG_ORDER.indexOf(getLang());
+      const nextLang = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
       saveConfigPatch({ language: nextLang }).catch(function () {});
     });
   }

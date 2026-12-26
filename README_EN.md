@@ -1,6 +1,6 @@
 <div align="center">
   <img src="icons/logo.svg" width="84" height="84" alt="VRC-MuteBox Logo" />
-  <h1>VRC-MuteBox <code>v2.2.0</code></h1>
+  <h1>VRC-MuteBox <code>v2.2.1</code></h1>
   <p><strong>Zero-Install Always-on-Top PC Floating Overlay &amp; OSC Chatbox Status Box for VRChat Mute Players</strong></p>
   <p>
     <a href="README.md">简体中文</a> · <strong>English</strong>
@@ -10,7 +10,7 @@
   </p>
   <p>
     <a href="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml"><img src="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml/badge.svg" alt="Build Windows EXE" /></a>
-    <img src="https://img.shields.io/badge/Version-v2.2.0-06b6d4?style=flat-square" alt="v2.2.0" />
+    <img src="https://img.shields.io/badge/Version-v2.2.1-06b6d4?style=flat-square" alt="v2.2.1" />
     <img src="https://img.shields.io/badge/Windows-Standalone%20.EXE-2563eb?style=flat-square" alt="Standalone EXE" />
     <img src="https://img.shields.io/badge/VRChat-Official%20OSC%20%26%20EAC%20Safe-8b5cf6?style=flat-square" alt="EAC Safe" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
@@ -51,7 +51,7 @@ All hotkeys use official Windows `RegisterHotKey` API (no low-level keyboard hoo
 - **Automatic Music Detection (Windows SMTC + Win32 Fallback) & Privacy-Safe Foreground Status**:
   - Uses **Windows 10/11 SMTC** to detect playing tracks even when players are **minimized to the system tray or playing in a browser** (YouTube Music, Bilibili, Spotify, Apple Music, NetEase, QQ Music, etc.), automatically ignoring paused sessions, with instant Win32 fallback for legacy players (`{music}`).
   - Foreground app status (`{focus}`) uses a strict privacy whitelist (only displays safe labels like `VRChat`, `Unity`, `Blender`, `Photoshop`, `VS Code`, `OBS` — never leaks private chat or browser titles).
-- **Bilingual UI (`English` / `简体中文`)**: Switch language instantly in both the desktop overlay drawer and the optional Web console (`--web --lan`).
+- **Trilingual UI (`简体中文` / `English` / `日本語`)**: Switch language instantly in both the desktop overlay drawer and the optional Web console (`--web --lan`).
 
 ![VRC-MuteBox Web Simulator Preview](docs/demo-preview.png)
 

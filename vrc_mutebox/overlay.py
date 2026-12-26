@@ -17,7 +17,7 @@ from tkinter import messagebox
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .engine import MuteBoxEngine
-from .i18n import normalize_lang, t
+from .i18n import next_lang, normalize_lang, t
 from .paths import get_resource_dir
 
 # Win32 Constants
@@ -1068,8 +1068,7 @@ class MuteBoxOverlayApp:
                 self.hotkey_warn_lbl.pack_forget()
 
     def _toggle_language(self) -> None:
-        next_lang = "en" if self._lang() == "zh" else "zh"
-        self.engine.update_config({"language": next_lang})
+        self.engine.update_config({"language": next_lang(self._lang())})
         self._apply_language()
 
     def _apply_language(self) -> None:

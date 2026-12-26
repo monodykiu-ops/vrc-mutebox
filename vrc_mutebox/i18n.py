@@ -1,12 +1,12 @@
 """
-VRC-MuteBox Internationalization (i18n) — Simplified Chinese (zh) & English (en)
+VRC-MuteBox Internationalization (i18n) — Chinese (zh), English (en) & Japanese (ja)
 Zero-dependency translation table shared by the desktop overlay and runtime dialogs.
 """
 from __future__ import annotations
 
 from typing import Dict
 
-SUPPORTED_LANGUAGES = ("zh", "en")
+SUPPORTED_LANGUAGES = ("zh", "en", "ja")
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "zh": {
@@ -64,7 +64,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "en": {
-        "lang_toggle": "🌐 中文",
+        "lang_toggle": "🌐 日本語",
         "pill_ready": "VRC-MuteBox Ready",
         "pill_idle_hint": "Press {hotkey} to chat",
         "pill_panel": "⚙ Panel",
@@ -117,6 +117,60 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
             "Press {hotkey} to open the quick chat bar."
         ),
     },
+    "ja": {
+        "lang_toggle": "🌐 中文",
+        "pill_ready": "VRC-MuteBox 待機中",
+        "pill_idle_hint": "{hotkey} でクイック入力",
+        "pill_panel": "⚙ パネル",
+        "chat_send": "送信 ↵",
+        "chat_clear": "消去",
+        "chat_hint": "Enter 送信して復帰 · Esc キャンセル",
+        "drawer_ticker_on": "🎵 自動表示: ON",
+        "drawer_ticker_off": "🎵 自動表示: OFF",
+        "drawer_afk_on": "💤 離席: ON",
+        "drawer_afk_off": "💤 離席: OFF",
+        "drawer_sfx_on": "🔔 通知音: ON",
+        "drawer_sfx_off": "🔕 通知音: OFF",
+        "drawer_clear": "🧹 消去",
+        "tab_phrases": "⚡ 定型文 (Alt+1~8)",
+        "tab_settings": "⚙ 自動表示・キー設定",
+        "music_none": "再生中のメディアなし",
+        "hotkey_conflict_banner": "⚠ キー競合: {keys}（設定で変更可能）",
+        "phrase_default_label": "定型文",
+        "phrase_edit": "編集",
+        "phrase_add": "+ 追加",
+        "phrase_placeholder_label": "🙏 ありがとう",
+        "phrase_placeholder_text": "ありがとうございます！(≧▽≦)/",
+        "edit_dialog_title": "定型文を編集",
+        "edit_field_label": "ボタン名",
+        "edit_field_text": "送信テキスト（Shift+Enter で改行）",
+        "edit_empty_error": "ボタン名と送信テキストを入力してください。",
+        "btn_save": "保存",
+        "btn_cancel": "キャンセル",
+        "settings_hotkey": "チャット起動キー (例: Alt+Q / F8)",
+        "settings_opacity": "ウィンドウ不透明度 (0.60 ~ 1.0)",
+        "settings_custom": "カスタムステータス {custom}",
+        "settings_music": "曲名の手動上書き (空欄で自動取得)",
+        "settings_templates": "ローテーション (1行1件: {custom} {music} {time} {focus})",
+        "settings_interval": "更新間隔 (秒 ≥4)",
+        "settings_hold": "チャット優先表示 (秒)",
+        "settings_afk_msg": "離席メッセージ ({afk_duration} 対応)",
+        "settings_hybrid": "2行ハイブリッド表示（チャット中も2行目に曲・状態を表示）",
+        "settings_save": "💾 保存して適用",
+        "settings_saved": "✅ 保存しました！",
+        "warn_hotkey_format_title": "ショートカット形式エラー",
+        "warn_hotkey_format_body": "{err}\n例: Alt+Q, F8, Ctrl+Space",
+        "warn_hotkey_conflict_title": "ショートカットキー競合",
+        "warn_hotkey_conflict_body": (
+            "以下のグローバルキーは他のアプリで使用中のため登録できませんでした：\n{keys}\n\n"
+            "別のキー（例: F8 や Ctrl+Alt+Q）に変更してください。"
+        ),
+        "already_running_title": "VRC-MuteBox は起動中です",
+        "already_running_body": (
+            "VRC-MuteBox はすでに画面の隅で起動しています！\n"
+            "{hotkey} を押すと入力バーが開きます。"
+        ),
+    },
 }
 
 
@@ -124,6 +178,12 @@ def normalize_lang(lang: object) -> str:
     if isinstance(lang, str) and lang.lower() in SUPPORTED_LANGUAGES:
         return lang.lower()
     return "zh"
+
+
+def next_lang(lang: object) -> str:
+    cur = normalize_lang(lang)
+    idx = SUPPORTED_LANGUAGES.index(cur)
+    return SUPPORTED_LANGUAGES[(idx + 1) % len(SUPPORTED_LANGUAGES)]
 
 
 def t(lang: object, key: str, **kwargs: object) -> str:
