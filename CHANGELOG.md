@@ -2,6 +2,18 @@
 
 All notable changes to **VRC-MuteBox** are documented in this file.
 
+## [2.2.0] - 2026-12-26
+
+### Added
+- **Bilingual Chinese / English UI (`🌐 EN` / `🌐 中文`)**:
+  - Added zero-dependency `vrc_mutebox/i18n.py` and `language` config option (`"zh"` / `"en"`), with 1-click live switching in both the desktop overlay drawer and Web console without restarting.
+  - Added full English documentation (`README_EN.md`) with Windows SmartScreen guidance and bilingual README switcher.
+- **Windows SMTC (System Media Transport Controls) Music Detection**:
+  - Added a persistent hidden Windows 10/11 SMTC WinRT bridge in `vrc_mutebox/sensors.py` (zero pip dependencies) that detects currently playing tracks even when players are minimized to the system tray or playing in browsers (YouTube Music, Bilibili, Spotify, Apple Music, NetEase, QQ Music, etc.), automatically ignoring paused sessions and falling back seamlessly to Win32 window-title detection.
+
+### Tests
+- Expanded automated test suite to 24 tests covering language config validation, live ZH/EN desktop switching, SMTC track formatting, priority fallback, and clean helper shutdown.
+
 ## [2.1.4] - 2026-12-23
 
 ### Fixed

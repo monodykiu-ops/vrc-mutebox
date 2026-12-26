@@ -14,19 +14,22 @@
       <div class="brand">
         <div class="logo">💬</div>
         <div>
-          <h1>VRC-MuteBox <span class="ver" id="app-version">v2.1.4</span></h1>
-          <p>VRChat 无麦党 (Mute) &amp; 听歌挂机党轻量 OSC 气泡控制台</p>
+          <h1>VRC-MuteBox <span class="ver" id="app-version">v2.2.0</span></h1>
+          <p data-i18n="subtitle">VRChat 无麦党 (Mute) &amp; 听歌挂机党轻量 OSC 气泡控制台</p>
         </div>
       </div>
-      <div class="conn-pill" id="conn-pill">
-        <span class="dot" id="conn-dot"></span>
-        <span id="conn-text">正在检测本地 OSC 服务…</span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="btn-secondary" id="btn-lang-toggle" title="Switch Language / 切换语言">🌐 EN</button>
+        <div class="conn-pill" id="conn-pill">
+          <span class="dot" id="conn-dot"></span>
+          <span id="conn-text" data-i18n="connChecking">正在检测本地 OSC 服务…</span>
+        </div>
       </div>
     </header>
 
     <!-- Prominent Warning Banner when running in static Simulator Mode without local Python bridge -->
-    <div class="sim-banner" id="sim-banner" hidden>
-      ⚠️ <strong>当前尚未连接本地 OSC 后台服务</strong>（纯网页无法直接向 VRChat 发送 UDP 数据包）。请双击运行本地文件夹中的 <code>start_windows.bat</code> 启动后台，本页面将自动连接游戏！
+    <div class="sim-banner" id="sim-banner" hidden data-i18n="simBanner">
+      ⚠️ 当前尚未连接本地 OSC 后台服务（纯网页无法直接向 VRChat 发送 UDP 数据包）。请双击运行本地的 VRC-MuteBox 或 start_windows.bat --web，本页面将自动连接游戏！
     </div>
 
     <!-- Main 2-Column Layout -->
@@ -36,12 +39,12 @@
         <!-- VRChat Overhead Bubble Preview Stage -->
         <section class="card stage-card">
           <div class="stage-header">
-            <span class="section-tag">🥽 VRChat 头顶气泡实时预览</span>
+            <span class="section-tag" data-i18n="stageTag">🥽 VRChat 头顶气泡实时预览</span>
             <div class="stage-badges">
               <span class="mini-badge" id="hold-badge" hidden>聊天驻留中</span>
               <span class="mini-badge" id="char-gauge">0 / 144 字 · 1 / 9 行</span>
-              <button class="btn-test-bubble" id="btn-test-bubble" title="立即向 VRChat 发送一条带提示音的测试气泡">🧪 发送测试气泡</button>
-              <button class="btn-clear-bubble" id="btn-clear-bubble" title="立即清空游戏内头顶气泡">清空头顶气泡</button>
+              <button class="btn-test-bubble" id="btn-test-bubble" data-i18n="btnTest" title="立即向 VRChat 发送一条带提示音的测试气泡">🧪 发送测试气泡</button>
+              <button class="btn-clear-bubble" id="btn-clear-bubble" data-i18n="btnClear" title="立即清空游戏内头顶气泡">清空头顶气泡</button>
             </div>
           </div>
 
@@ -63,18 +66,18 @@
               <div class="nametag">Mute Player</div>
             </div>
           </div>
-          <div class="mirror-tip">
-            💡 <strong>为什么看不到自己的气泡？</strong> VRChat 第一人称视角不会在屏幕正中间渲染你自己的头顶气泡——请站在<strong>世界镜子</strong>前，或按 <code>R</code> 打开圆盘菜单 → <strong>Options → Personal Mirror（随身镜）</strong>即可看到！
+          <div class="mirror-tip" data-i18n="mirrorTip">
+            💡 为什么看不到自己的气泡？VRChat 第一人称视角不会在屏幕正中间渲染你自己的头顶气泡——请站在世界镜子前，或按 R 打开圆盘菜单 → Options → Personal Mirror（随身镜）即可看到！
           </div>
         </section>
 
         <!-- Mute Chat Input & Kaomoji Strip -->
         <section class="card composer-card">
           <div class="composer-top">
-            <span class="section-tag">⌨️ 实时打字上屏（打字时游戏内自动显示“...”输入气泡）</span>
+            <span class="section-tag" data-i18n="composerTag">⌨️ 实时打字上屏（打字时游戏内自动显示“...”输入气泡）</span>
             <label class="inline-check">
               <input type="checkbox" id="chk-notify-sfx" checked />
-              <span>🔔 发送带提示音</span>
+              <span data-i18n="notifySfx">🔔 发送带提示音</span>
             </label>
           </div>
 
@@ -83,31 +86,32 @@
               id="chat-input"
               rows="2"
               maxlength="144"
+              data-i18n-placeholder="chatPlaceholder"
               placeholder="在此输入想说的话（按 Enter 立即发送到头顶气泡，Shift+Enter 换行）…"
             ></textarea>
-            <button class="btn-send" id="btn-send">发送上屏 ↵</button>
+            <button class="btn-send" id="btn-send" data-i18n="btnSend">发送上屏 ↵</button>
           </div>
 
           <div class="kaomoji-bar" id="kaomoji-bar">
-            <span class="kao-hint">颜文字：</span>
+            <span class="kao-hint" data-i18n="kaoHint">颜文字：</span>
           </div>
 
           <div class="quick-modes">
             <button class="mode-toggle" id="btn-toggle-afk">💤 开启 AFK 暂离挂机</button>
             <button class="mode-toggle" id="btn-toggle-ticker">🎵 开启状态/音乐自动轮播</button>
-            <button class="mode-toggle" id="btn-kb-send" title="不直接发气泡，而是把文字填入 VRChat 游戏内键盘供你确认">⌨️ 填入游戏内键盘</button>
+            <button class="mode-toggle" id="btn-kb-send" data-i18n="btnKbSend" title="不直接发气泡，而是把文字填入 VRChat 游戏内键盘供你确认">⌨️ 填入游戏内键盘</button>
           </div>
         </section>
 
         <!-- Categorized Quick Phrase Deck -->
         <section class="card">
           <div class="card-head-row">
-            <span class="section-tag">⚡ 无麦党快捷短语宏面板（点击即刻上屏）</span>
+            <span class="section-tag" data-i18n="phraseTag">⚡ 无麦党快捷短语宏面板（点击即刻上屏）</span>
             <div class="cat-tabs" id="phrase-cat-tabs">
-              <button class="cat-tab active" data-cat="all">全部</button>
-              <button class="cat-tab" data-cat="打招呼">打招呼</button>
-              <button class="cat-tab" data-cat="互动">互动</button>
-              <button class="cat-tab" data-cat="状态">状态</button>
+              <button class="cat-tab active" data-cat="all" data-i18n="catAll">全部</button>
+              <button class="cat-tab" data-cat="打招呼" data-i18n="catGreet">打招呼</button>
+              <button class="cat-tab" data-cat="互动" data-i18n="catInteract">互动</button>
+              <button class="cat-tab" data-cat="状态" data-i18n="catStatus">状态</button>
             </div>
           </div>
 
@@ -115,24 +119,24 @@
 
           <dialog id="phrase-editor" aria-label="编辑快捷短语">
             <form>
-              <strong>编辑快捷短语</strong>
-              <label>按钮名称<input name="label" required pattern=".*\S.*"></label>
-              <label>发送内容<textarea name="text" rows="3" required></textarea></label>
+              <strong data-i18n="editTitle">编辑快捷短语</strong>
+              <label><span data-i18n="editLabel">按钮名称</span><input name="label" required pattern=".*\S.*"></label>
+              <label><span data-i18n="editText">发送内容</span><textarea name="text" rows="3" required></textarea></label>
               <div>
-                <button type="button" class="btn-secondary">取消</button>
-                <button type="submit" class="btn-secondary">保存</button>
+                <button type="button" class="btn-secondary" data-i18n="btnCancel">取消</button>
+                <button type="submit" class="btn-secondary" data-i18n="btnSave">保存</button>
               </div>
             </form>
           </dialog>
           <form class="add-phrase-form" id="add-phrase-form">
             <select id="np-cat">
-              <option value="打招呼">打招呼</option>
-              <option value="互动">互动</option>
-              <option value="状态">状态</option>
+              <option value="打招呼" data-i18n="catGreet">打招呼</option>
+              <option value="互动" data-i18n="catInteract">互动</option>
+              <option value="状态" data-i18n="catStatus">状态</option>
             </select>
-            <input type="text" id="np-label" placeholder="按钮名（如：🙏 谢谢）" required maxlength="18" />
-            <input type="text" id="np-text" placeholder="发送气泡内容（如：非常感谢！！(≧▽≦)/）" required maxlength="120" />
-            <button type="submit" class="btn-secondary">+ 添加短语</button>
+            <input type="text" id="np-label" data-i18n-placeholder="npLabelPh" placeholder="按钮名（如：🙏 谢谢）" required maxlength="18" />
+            <input type="text" id="np-text" data-i18n-placeholder="npTextPh" placeholder="发送气泡内容（如：非常感谢！！(≧▽≦)/）" required maxlength="120" />
+            <button type="submit" class="btn-secondary" data-i18n="btnAddPhrase">+ 添加短语</button>
           </form>
         </section>
       </div>
@@ -142,65 +146,63 @@
         <!-- Music & Template Ticker Card -->
         <section class="card">
           <div class="card-head-row">
-            <span class="section-tag">🎵 听歌识别 &amp; 状态轮播配置</span>
+            <span class="section-tag" data-i18n="settingsTag">🎵 听歌识别 &amp; 状态轮播配置</span>
             <span class="sensor-pill" id="music-sensor-pill">未检测到播放器</span>
           </div>
 
           <div class="field-group">
-            <label>个人签名 / 常驻状态 <code>{custom}</code></label>
+            <label data-i18n="lblCustom">个人签名 / 常驻状态 {custom}</label>
             <input type="text" id="cfg-custom-status" maxlength="80" placeholder="无麦安静听大家聊天中 (´・ω・`)" />
           </div>
 
           <div class="field-group">
-            <label>手动覆盖歌名（留空则自动识别网易云/QQ音乐/Spotify）</label>
-            <input type="text" id="cfg-manual-music" maxlength="80" placeholder="留空自动抓取桌面播放器歌名…" />
+            <label data-i18n="lblMusic">手动覆盖歌名（留空则自动识别网易云/QQ音乐/Spotify）</label>
+            <input type="text" id="cfg-manual-music" maxlength="80" data-i18n-placeholder="musicPh" placeholder="留空自动抓取桌面播放器歌名…" />
           </div>
 
           <div class="field-group">
-            <label>
-              轮播模板（每行一条，可用变量：<code>{music}</code> <code>{time}</code> <code>{focus}</code> <code>{custom}</code>）
-            </label>
+            <label data-i18n="lblTemplates">轮播模板（每行一条，可用变量：{music} {time} {focus} {custom}）</label>
             <textarea id="cfg-templates" rows="3"></textarea>
           </div>
 
           <div class="row-2col">
             <div class="field-group">
-              <label>轮播间隔（秒，≥4s 防刷屏）</label>
+              <label data-i18n="lblInterval">轮播间隔（秒，≥4s 防刷屏）</label>
               <input type="number" id="cfg-interval" min="4" max="60" value="6" />
             </div>
             <div class="field-group">
-              <label>聊天优先驻留时长（秒）</label>
+              <label data-i18n="lblHold">聊天优先驻留时长（秒）</label>
               <input type="number" id="cfg-hold-sec" min="4" max="120" value="12" />
             </div>
           </div>
 
           <label class="inline-check" style="margin-top: 2px;">
             <input type="checkbox" id="cfg-hybrid" checked />
-            <span>双行融合模式（发聊天消息时，第 2 行同时保留当前音乐/状态）</span>
+            <span data-i18n="lblHybrid">双行融合模式（发聊天消息时，第 2 行同时保留当前音乐/状态）</span>
           </label>
 
           <hr class="sep" />
 
           <div class="field-group">
-            <label>AFK 暂离文案（支持 <code>{afk_duration}</code> 自动计时）</label>
+            <label data-i18n="lblAfkMsg">AFK 暂离文案（支持 {afk_duration} 自动计时）</label>
             <input type="text" id="cfg-afk-msg" maxlength="100" />
           </div>
 
           <div class="avatar-sync-row">
             <label class="inline-check">
               <input type="checkbox" id="cfg-sync-afk-param" />
-              <span>AFK 时同步触发模型 Bool 参数：</span>
+              <span data-i18n="lblSyncAfk">AFK 时同步触发模型 Bool 参数：</span>
             </label>
-            <input type="text" id="cfg-afk-param" value="AFK" class="param-input" placeholder="参数名" />
+            <input type="text" id="cfg-afk-param" value="AFK" class="param-input" placeholder="AFK" />
           </div>
 
-          <button class="btn-primary-full" id="btn-save-config">💾 保存轮播与状态设置</button>
+          <button class="btn-primary-full" id="btn-save-config" data-i18n="btnSaveConfig">💾 保存轮播与状态设置</button>
         </section>
 
         <!-- Recent Chat History & Live OSC UDP Inspector -->
         <section class="card">
           <div class="card-head-row">
-            <span class="section-tag">🕒 已发历史（点击重发）</span>
+            <span class="section-tag" data-i18n="historyTag">🕒 已发历史（点击重发）</span>
             <span class="muted-small" id="focus-sensor-label">🥽 VRChat 在线</span>
           </div>
           <div class="history-list" id="history-list">
@@ -208,7 +210,7 @@
           </div>
 
           <div class="card-head-row" style="margin-top: 10px;">
-            <span class="section-tag">📡 OSC UDP 数据包实时监控</span>
+            <span class="section-tag" data-i18n="oscTag">📡 OSC UDP 数据包实时监控</span>
             <span class="muted-small" id="osc-target-label">127.0.0.1:9000</span>
           </div>
           <div class="osc-log-box" id="osc-log-box"></div>

@@ -29,6 +29,147 @@
     { id: 'p8', category: '状态', label: '🌙 准备晚安', text: '今天玩得很开心，准备下线睡觉啦，晚安~ 🌙' }
   ];
 
+  const I18N = {
+    zh: {
+      langBtn: '🌐 EN',
+      subtitle: 'VRChat 无麦党 (Mute) & 听歌挂机党轻量 OSC 气泡控制台',
+      connChecking: '正在检测本地 OSC 服务…',
+      connLive: '已连接本地 OSC 引擎',
+      connSim: '在线交互模拟器（未连接本地后台）',
+      simBanner: '⚠️ 当前尚未连接本地 OSC 后台服务（纯网页无法直接向 VRChat 发送 UDP 数据包）。请运行本地 VRC-MuteBox（--web 模式）或 start_windows.bat，本页面将自动连接游戏！',
+      stageTag: '🥽 VRChat 头顶气泡实时预览',
+      btnTest: '🧪 发送测试气泡',
+      btnClear: '清空头顶气泡',
+      bubbleEmpty: '（头顶气泡当前为空，输入文字或点击下方快捷短语即可上屏~）',
+      holdPrefix: '聊天优先驻留 ',
+      mirrorTip: '💡 为什么看不到自己的气泡？VRChat 第一人称视角不会在屏幕正中间渲染你自己的头顶气泡——请站在世界镜子前，或按 R 打开圆盘菜单 → Options → Personal Mirror（随身镜）即可看到！',
+      composerTag: '⌨️ 实时打字上屏（打字时游戏内自动显示“...”输入气泡）',
+      notifySfx: '🔔 发送带提示音',
+      chatPlaceholder: '在此输入想说的话（按 Enter 立即发送到头顶气泡，Shift+Enter 换行）…',
+      btnSend: '发送上屏 ↵',
+      kaoHint: '颜文字：',
+      afkOn: '💤 AFK 暂离挂机中（点击解除）',
+      afkOff: '💤 开启 AFK 暂离挂机',
+      tickerOn: '🎵 状态/音乐轮播运行中',
+      tickerOff: '🎵 开启状态/音乐自动轮播',
+      btnKbSend: '⌨️ 填入游戏内键盘',
+      phraseTag: '⚡ 无麦党快捷短语宏面板（点击即刻上屏）',
+      catAll: '全部',
+      catGreet: '打招呼',
+      catInteract: '互动',
+      catStatus: '状态',
+      editTitle: '编辑快捷短语',
+      editLabel: '按钮名称',
+      editText: '发送内容',
+      btnCancel: '取消',
+      btnSave: '保存',
+      btnEdit: '编辑',
+      npLabelPh: '按钮名（如：🙏 谢谢）',
+      npTextPh: '发送气泡内容（如：非常感谢！！(≧▽≦)/）',
+      btnAddPhrase: '+ 添加短语',
+      settingsTag: '🎵 听歌识别 & 状态轮播配置',
+      noPlayer: '未检测到播放器',
+      lblCustom: '个人签名 / 常驻状态 {custom}',
+      lblMusic: '手动覆盖歌名（留空则自动识别网易云/QQ音乐/Spotify）',
+      musicPh: '留空自动抓取桌面播放器歌名…',
+      lblTemplates: '轮播模板（每行一条，可用变量：{music} {time} {focus} {custom}）',
+      lblInterval: '轮播间隔（秒，≥4s 防刷屏）',
+      lblHold: '聊天优先驻留时长（秒）',
+      lblHybrid: '双行融合模式（发聊天消息时，第 2 行同时保留当前音乐/状态）',
+      lblAfkMsg: 'AFK 暂离文案（支持 {afk_duration} 自动计时）',
+      lblSyncAfk: 'AFK 时同步触发模型 Bool 参数：',
+      btnSaveConfig: '💾 保存轮播与状态设置',
+      historyTag: '🕒 已发历史（点击重发）',
+      historyEmpty: '暂无发送记录',
+      oscTag: '📡 OSC UDP 数据包实时监控',
+      oscEmpty: '等待发送 OSC 数据包…',
+      gaugeChars: '字',
+      gaugeLines: '行',
+      errEmpty: '名称和内容不能为空',
+      errSave: '保存失败，请检查连接后重试'
+    },
+    en: {
+      langBtn: '🌐 中文',
+      subtitle: 'Lightweight VRChat OSC Chatbox & Music Status Console for Mute Players',
+      connChecking: 'Detecting local OSC service…',
+      connLive: 'Connected to local OSC engine',
+      connSim: 'Interactive Web Simulator (local backend offline)',
+      simBanner: '⚠️ Not connected to local OSC backend (browsers cannot send UDP packets directly to VRChat). Start VRC-MuteBox (--web) locally to auto-connect!',
+      stageTag: '🥽 VRChat Overhead Chatbox Preview',
+      btnTest: '🧪 Test Bubble',
+      btnClear: 'Clear Bubble',
+      bubbleEmpty: '(Your overhead chatbox is empty — type below or click a quick phrase!)',
+      holdPrefix: 'Chat Hold ',
+      mirrorTip: '💡 Can’t see your own bubble? VRChat hides your own chatbox in first-person view — stand in front of a World Mirror or open Action Menu (R) → Options → Personal Mirror!',
+      composerTag: '⌨️ Live Chat Composer (syncs "..." typing indicator in VRChat)',
+      notifySfx: '🔔 Notification Sound',
+      chatPlaceholder: 'Type a message (Enter to send immediately, Shift+Enter for newline)…',
+      btnSend: 'Send ↵',
+      kaoHint: 'Kaomoji:',
+      afkOn: '💤 AFK Active (Click to disable)',
+      afkOff: '💤 Enable AFK Mode',
+      tickerOn: '🎵 Status / Music Ticker Running',
+      tickerOff: '🎵 Enable Status / Music Ticker',
+      btnKbSend: '⌨️ Fill In-Game Keyboard',
+      phraseTag: '⚡ Quick Phrases Deck (Click to send)',
+      catAll: 'All',
+      catGreet: 'Greet',
+      catInteract: 'Interact',
+      catStatus: 'Status',
+      editTitle: 'Edit Quick Phrase',
+      editLabel: 'Button Label',
+      editText: 'Message Text',
+      btnCancel: 'Cancel',
+      btnSave: 'Save',
+      btnEdit: 'Edit',
+      npLabelPh: 'Label (e.g. 🙏 Thanks)',
+      npTextPh: 'Bubble text (e.g. Thank you! (≧▽≦)/)',
+      btnAddPhrase: '+ Add Phrase',
+      settingsTag: '🎵 Music Detection & Status Ticker',
+      noPlayer: 'No music player detected',
+      lblCustom: 'Custom Status {custom}',
+      lblMusic: 'Manual Track Override (blank = auto-detect)',
+      musicPh: 'Leave blank to auto-detect desktop player…',
+      lblTemplates: 'Ticker Templates (1/line: {music} {time} {focus} {custom})',
+      lblInterval: 'Ticker Interval (sec, ≥4s)',
+      lblHold: 'Chat Priority Hold (sec)',
+      lblHybrid: 'Hybrid 2-Line Mode (keep music/status on line 2 while chatting)',
+      lblAfkMsg: 'AFK Message (supports {afk_duration})',
+      lblSyncAfk: 'Sync Avatar Bool Parameter on AFK:',
+      btnSaveConfig: '💾 Save Ticker & Status Settings',
+      historyTag: '🕒 Recent History (Click to resend)',
+      historyEmpty: 'No messages sent yet',
+      oscTag: '📡 Live OSC UDP Monitor',
+      oscEmpty: 'Waiting for OSC packets…',
+      gaugeChars: 'chars',
+      gaugeLines: 'lines',
+      errEmpty: 'Label and message cannot be empty.',
+      errSave: 'Save failed. Please check local backend connection.'
+    }
+  };
+
+  function getLang() {
+    return state.config && state.config.language === 'en' ? 'en' : 'zh';
+  }
+
+  function tr(key) {
+    const lang = getLang();
+    return (I18N[lang] && I18N[lang][key]) || I18N.zh[key] || key;
+  }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = getLang() === 'en' ? 'en' : 'zh-CN';
+    const langBtn = document.getElementById('btn-lang-toggle');
+    if (langBtn) langBtn.textContent = tr('langBtn');
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      el.textContent = tr(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+      el.placeholder = tr(el.getAttribute('data-i18n-placeholder'));
+    });
+    updateInputGauge();
+  }
+
   let isLiveBackend = false;
   let apiBase = '';
   let pollFailCount = 0;
@@ -53,6 +194,7 @@
       afkMessage: '💤 AFK 暂离挂机中（已离开 {afk_duration}）',
       afkAvatarParam: 'AFK',
       syncAfkAvatarParam: false,
+      language: 'zh',
       quickPhrases: DEFAULT_PHRASES.slice()
     },
     runtime: {
@@ -118,7 +260,8 @@
   function updateInputGauge() {
     const val = chatInputEl.value || '';
     const lines = val ? val.split('\n').length : 1;
-    charGaugeEl.textContent = val.length + ' / 144 字 · ' + lines + ' / 9 行';
+    charGaugeEl.textContent =
+      val.length + ' / 144 ' + tr('gaugeChars') + ' · ' + lines + ' / 9 ' + tr('gaugeLines');
   }
 
   function pulseBubble() {
@@ -153,7 +296,12 @@
     const rt = state.runtime;
     const simBannerEl = document.getElementById('sim-banner');
 
-    if (changed('status', [state.version, isLiveBackend, cfg.oscHost, cfg.oscPort, cfg.manualMusic,
+    const lang = getLang();
+    if (changed('lang', lang)) {
+      applyStaticI18n();
+    }
+
+    if (changed('status', [lang, state.version, isLiveBackend, cfg.oscHost, cfg.oscPort, cfg.manualMusic,
       cfg.afkEnabled, cfg.tickerEnabled, rt.detectedFocus, rt.detectedMusic,
       rt.currentBubble, rt.isTyping, Math.ceil(rt.chatHoldRemaining || 0)])) {
       if (appVersionEl && state.version) {
@@ -162,29 +310,28 @@
       if (isLiveBackend) {
         connDotEl.className = 'dot live';
         connTextEl.textContent =
-          '已连接本地 OSC 引擎 (udp://' + cfg.oscHost + ':' + cfg.oscPort + ')';
+          tr('connLive') + ' (udp://' + cfg.oscHost + ':' + cfg.oscPort + ')';
         if (simBannerEl) simBannerEl.hidden = true;
       } else {
         connDotEl.className = 'dot sim';
-        connTextEl.textContent = '在线交互模拟器（未连接本地后台）';
+        connTextEl.textContent = tr('connSim');
         if (simBannerEl) simBannerEl.hidden = false;
       }
 
       oscTargetLabelEl.textContent = cfg.oscHost + ':' + cfg.oscPort;
-      focusSensorLabelEl.textContent = rt.detectedFocus || '🥽 VRChat 在线';
+      focusSensorLabelEl.textContent = rt.detectedFocus || '🥽 VRChat';
       musicSensorPillEl.textContent = rt.detectedMusic
         ? '🎵 ' + rt.detectedMusic
         : cfg.manualMusic
         ? '🎵 ' + cfg.manualMusic
-        : '未检测到播放器';
+        : tr('noPlayer');
 
       // Overhead Bubble
       if (rt.currentBubble) {
         vrcBubbleTextEl.textContent = rt.currentBubble;
         vrcBubbleTextEl.classList.remove('placeholder');
       } else {
-        vrcBubbleTextEl.textContent =
-          '（头顶气泡当前为空，输入文字或点击下方快捷短语即可上屏~）';
+        vrcBubbleTextEl.textContent = tr('bubbleEmpty');
         vrcBubbleTextEl.classList.add('placeholder');
       }
 
@@ -192,21 +339,17 @@
 
       if (rt.chatHoldRemaining && rt.chatHoldRemaining > 0) {
         holdBadgeEl.hidden = false;
-        holdBadgeEl.textContent = '聊天优先驻留 ' + Math.ceil(rt.chatHoldRemaining) + 's';
+        holdBadgeEl.textContent = tr('holdPrefix') + Math.ceil(rt.chatHoldRemaining) + 's';
       } else {
         holdBadgeEl.hidden = true;
       }
 
       // Mode Buttons
       btnToggleAfkEl.classList.toggle('active-afk', !!cfg.afkEnabled);
-      btnToggleAfkEl.textContent = cfg.afkEnabled
-        ? '💤 AFK 暂离挂机中（点击解除）'
-        : '💤 开启 AFK 暂离挂机';
+      btnToggleAfkEl.textContent = cfg.afkEnabled ? tr('afkOn') : tr('afkOff');
 
       btnToggleTickerEl.classList.toggle('active-ticker', !!cfg.tickerEnabled);
-      btnToggleTickerEl.textContent = cfg.tickerEnabled
-        ? '🎵 状态/音乐轮播运行中'
-        : '🎵 开启状态/音乐自动轮播';
+      btnToggleTickerEl.textContent = cfg.tickerEnabled ? tr('tickerOn') : tr('tickerOff');
 
     }
 
@@ -215,8 +358,8 @@
     }
 
     renderPhrases();
-    if (changed('history', state.history)) renderHistory();
-    if (changed('logs', state.oscLogs)) renderLogs();
+    if (changed('history', [lang, state.history])) renderHistory();
+    if (changed('logs', [lang, state.oscLogs])) renderLogs();
   }
 
   const editor = document.getElementById('phrase-editor');
@@ -226,20 +369,20 @@
     event.preventDefault();
     const label = editForm.elements.label.value.trim();
     const text = editForm.elements.text.value.trim();
-    if (!label || !text) return alert('名称和内容不能为空');
+    if (!label || !text) return alert(tr('errEmpty'));
     const next = state.config.quickPhrases.map(item =>
       item.id === editor.dataset.id ? { ...item, label, text } : item);
     try {
       await saveConfigPatch({ quickPhrases: next });
       editor.close();
     } catch (err) {
-      alert('保存失败，请检查连接后重试');
+      alert(tr('errSave'));
     }
   };
 
   function renderPhrases() {
     const list = state.config.quickPhrases || [];
-    if (!changed('phrases', [activeCategory, list])) return;
+    if (!changed('phrases', [getLang(), activeCategory, list])) return;
     const filtered = list.filter(function (p) {
       return activeCategory === 'all' || p.category === activeCategory;
     });
@@ -249,9 +392,10 @@
       const card = document.createElement('div');
       card.className = 'phrase-card';
       card.innerHTML =
-        '<div class="phrase-title"></div><div class="phrase-body"></div><button type="button" class="phrase-edit">编辑</button><button class="phrase-del" title="删除">✕</button>';
+        '<div class="phrase-title"></div><div class="phrase-body"></div><button type="button" class="phrase-edit"></button><button class="phrase-del" title="Delete">✕</button>';
       card.querySelector('.phrase-title').textContent = item.label;
       card.querySelector('.phrase-body').textContent = item.text;
+      card.querySelector('.phrase-edit').textContent = tr('btnEdit');
 
       card.addEventListener('click', function (ev) {
         if (ev.target.classList.contains('phrase-edit')) {
@@ -275,7 +419,10 @@
   function renderHistory() {
     historyListEl.innerHTML = '';
     if (!state.history || state.history.length === 0) {
-      historyListEl.innerHTML = '<div class="empty-box">暂无发送记录</div>';
+      const empty = document.createElement('div');
+      empty.className = 'empty-box';
+      empty.textContent = tr('historyEmpty');
+      historyListEl.appendChild(empty);
     } else {
       state.history.forEach(function (h) {
         const row = document.createElement('div');
@@ -302,7 +449,7 @@
     if (!state.oscLogs || state.oscLogs.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-box';
-      empty.textContent = '等待发送 OSC 数据包…';
+      empty.textContent = tr('oscEmpty');
       oscLogBoxEl.appendChild(empty);
     } else {
       state.oscLogs.forEach(function (log) {
@@ -568,6 +715,14 @@
   if (btnTestBubbleEl) {
     btnTestBubbleEl.addEventListener('click', function () {
       sendChat('🎉 VRC-MuteBox OSC 连接成功！(≧▽≦)/', true);
+    });
+  }
+
+  const btnLangToggleEl = document.getElementById('btn-lang-toggle');
+  if (btnLangToggleEl) {
+    btnLangToggleEl.addEventListener('click', function () {
+      const nextLang = getLang() === 'en' ? 'zh' : 'en';
+      saveConfigPatch({ language: nextLang }).catch(function () {});
     });
   }
 

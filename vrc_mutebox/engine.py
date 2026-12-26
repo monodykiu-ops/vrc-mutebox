@@ -12,9 +12,9 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .osc import VRCOSCClient, sanitize_vrc_chatbox_text
-from .sensors import detect_playing_music, detect_safe_foreground_status
+from .sensors import detect_playing_music, detect_safe_foreground_status, shutdown_music_sensors
 
-VERSION = "2.1.4"
+VERSION = "2.2.0"
 
 # Minimum seconds between /chatbox/input sends to respect VRChat's official spam filter
 MIN_OSC_INTERVAL_SEC = 1.65
@@ -54,6 +54,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "overlayOpacity": 0.90,
     "pillX": None,
     "pillY": 28,
+    "language": "zh",
     "quickPhrases": DEFAULT_QUICK_PHRASES,
 }
 
@@ -143,6 +144,7 @@ class MuteBoxEngine:
         self._stop_event.set()
         if self._worker and self._worker.is_alive():
             self._worker.join(timeout=1.5)
+        shutdown_music_sensors()
         self.osc.close()
 
     def _record_osc_log(self, address: str, summary: str, packet_len: int) -> None:
@@ -379,6 +381,10 @@ class MuteBoxEngine:
                 if isinstance(val, bool) or not isinstance(val, int):
                     raise ValueError("Field 'pillY' must be an integer")
                 cleaned[key] = val
+            elif key == "language":
+                if not isinstance(val, str) or val.lower() not in ("zh", "en"):
+                    raise ValueError("Field 'language' must be 'zh' or 'en'")
+                cleaned[key] = val.lower()
             elif key == "templates":
                 if not isinstance(val, list) or not all(isinstance(t, str) for t in val):
                     raise ValueError("Field 'templates' must be a list of strings")

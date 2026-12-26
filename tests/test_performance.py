@@ -45,7 +45,8 @@ class TestBackgroundWork(unittest.TestCase):
         api = Mock()
         api.EnumWindows.side_effect = lambda cb, _: cb(42, 0)
         tracks = [("first", 1), ("second", 1), None, ("replacement", 2)]
-        with patch.object(sensors, "_player_cache", window=None), \
+        with patch.object(sensors, "detect_smtc_music", return_value=None), \
+             patch.object(sensors, "_player_cache", window=None), \
              patch.object(sensors.ctypes, "windll", user32=api), \
              patch.object(sensors, "_read_track", side_effect=tracks):
             self.assertEqual(sensors.detect_playing_music(), "first")
@@ -53,3 +54,25 @@ class TestBackgroundWork(unittest.TestCase):
             self.assertEqual(api.EnumWindows.call_count, 1)
             self.assertEqual(sensors.detect_playing_music(), "replacement")
             self.assertEqual(api.EnumWindows.call_count, 2)
+
+    def test_smtc_formatting_and_priority(self):
+        self.assertEqual(sensors._format_smtc_track("YOASOBI", "群青"), "YOASOBI - 群青")
+        self.assertEqual(sensors._format_smtc_track("YOASOBI", "YOASOBI - 群青"), "YOASOBI - 群青")
+        self.assertEqual(sensors._format_smtc_track("", "Only Title"), "Only Title")
+        self.assertIsNone(sensors._format_smtc_track("Artist", "   "))
+
+        if sys.platform == "win32":
+            api = Mock()
+            with patch.object(sensors, "detect_smtc_music", return_value="Ado - うっせぇわ"), \
+                 patch.object(sensors.ctypes, "windll", user32=api):
+                self.assertEqual(sensors.detect_playing_music(), "Ado - うっせぇわ")
+                api.EnumWindows.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows SMTC smoke test")
+    def test_smtc_live_poll_and_clean_shutdown(self):
+        try:
+            track = sensors.detect_smtc_music()
+            self.assertTrue(track is None or isinstance(track, str))
+        finally:
+            sensors.shutdown_music_sensors()
+            self.assertIsNone(sensors._smtc_client._proc)

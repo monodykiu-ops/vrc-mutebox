@@ -216,6 +216,7 @@ class TestEngineAndHTTPServer(unittest.TestCase):
                     {"oscPort": "not-a-number"},
                     {"oscPort": 70000},
                     {"quickPhrases": "bad"},
+                    {"language": "fr"},
                     ["not-an-object"],
                 ):
                     req = urllib.request.Request(
@@ -477,6 +478,34 @@ class TestDesktopOverlay(unittest.TestCase):
                 reloaded = MuteBoxEngine(config_path=cfg_path, auto_start_thread=False)
                 self.addCleanup(reloaded.stop)
                 self.assertEqual(reloaded.config["afkMessage"], "🍵 出去买杯奶茶 ({afk_duration})")
+            finally:
+                app.quit()
+
+    def test_overlay_language_switch_zh_en_and_persists(self) -> None:
+        if sys.platform != "win32" and not os.environ.get("DISPLAY"):
+            self.skipTest("No GUI display available in headless CI")
+
+        with tempfile.TemporaryDirectory() as folder:
+            cfg_path = os.path.join(folder, "mutebox_config.json")
+            engine = MuteBoxEngine(config_path=cfg_path, auto_start_thread=False)
+            engine.update_config({"tickerEnabled": False})
+            app = MuteBoxOverlayApp(engine)
+            try:
+                app.toggle_drawer()
+                app.root.update()
+                self.assertEqual(app.btn_drawer_toggle.cget("text"), "⚙ 面板")
+                self.assertEqual(app.btn_save_cfg.cget("text"), "💾 保存设置并立即生效")
+
+                app._toggle_language()
+                app.root.update()
+                self.assertEqual(engine.config["language"], "en")
+                self.assertEqual(app.btn_drawer_toggle.cget("text"), "⚙ Panel")
+                self.assertEqual(app.btn_save_cfg.cget("text"), "💾 Save & Apply")
+                self.assertEqual(app.btn_t_lang.cget("text"), "🌐 中文")
+
+                reloaded = MuteBoxEngine(config_path=cfg_path, auto_start_thread=False)
+                self.addCleanup(reloaded.stop)
+                self.assertEqual(reloaded.config["language"], "en")
             finally:
                 app.quit()
 

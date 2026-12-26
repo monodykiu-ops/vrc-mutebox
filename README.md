@@ -1,13 +1,14 @@
 <div align="center">
   <img src="icons/logo.svg" width="84" height="84" alt="VRC-MuteBox Logo" />
-  <h1>VRC-MuteBox <code>v2.1.4</code></h1>
+  <h1>VRC-MuteBox <code>v2.2.0</code></h1>
+  <p><strong>简体中文</strong> · <a href="README_EN.md">English</a></p>
   <p><strong>专为 PC 桌面端 VRChat 打造的免安装置顶悬浮窗 &amp; OSC 无麦党气泡状态盒</strong></p>
   <p>
     提供独立单文件 <code>VRC-MuteBox.exe</code>（无需安装 Python） · <code>Alt+Q</code> 游戏内秒呼出打字自动回游戏 · 右上角常驻状态胶囊
   </p>
   <p>
     <a href="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml"><img src="https://github.com/monodykiu-ops/vrc-mutebox/actions/workflows/ci.yml/badge.svg" alt="Build Windows EXE" /></a>
-    <img src="https://img.shields.io/badge/Version-v2.1.4-06b6d4?style=flat-square" alt="v2.1.4" />
+    <img src="https://img.shields.io/badge/Version-v2.2.0-06b6d4?style=flat-square" alt="v2.2.0" />
     <img src="https://img.shields.io/badge/Windows-Standalone%20.EXE-2563eb?style=flat-square" alt="Standalone EXE" />
     <img src="https://img.shields.io/badge/VRChat-Official%20OSC%20%26%20EAC%20Safe-8b5cf6?style=flat-square" alt="EAC Safe" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
@@ -15,6 +16,11 @@
 </div>
 
 ---
+
+## v2.2.0 中英双语 + Windows SMTC 听歌识别
+
+- **中英双语一键热切换**：桌面悬浮窗抽屉顶部与 Web 控制台均新增 **`🌐 EN` / `🌐 中文`** 按钮，无需重启即可实时切换全部界面语言，并新增完整英文文档 [README_EN.md](README_EN.md)。
+- **Windows SMTC 全局媒体识别**：新增零依赖的 Windows 10/11 SMTC 后台桥接，**支持识别最小化到系统托盘的网易云/QQ音乐/Spotify 以及浏览器（B站/YouTube Music）正在播放的歌名**，且自动区分“播放中 / 已暂停”，暂停不再挂在头顶（老播放器自动回退 Win32 识别）。
 
 ## v2.1.4 设置面板保存按钮置底与高 DPI 适配
 
@@ -42,11 +48,11 @@
 
 升级前请退出旧版，将新版 EXE 放到原目录，保留 `mutebox_config.json` 即可沿用短语和设置。
 
-## 为什么做 VRC-MuteBox v2.1.4（桌面置顶悬浮窗版）？
+## 为什么做 VRC-MuteBox v2.2.0（桌面置顶悬浮窗版）？
 
 在用 **PC 键鼠模式游玩 VRChat** 时，鼠标默认被游戏锁定用于转动视角：如果每次发气泡、切歌名或改状态都要 `Alt+Tab` 切出去打开浏览器网页，操作非常割裂。
 
-**VRC-MuteBox v2.1.4** 彻底告别网页切换，采用 **100% Python 标准库（`Tkinter` + `Win32 API`）** 打造了一套**双态原生置顶悬浮窗**：
+**VRC-MuteBox v2.2.0** 彻底告别网页切换，采用 **100% Python 标准库（`Tkinter` + `Win32 API`）** 打造了一套**双态原生置顶悬浮窗**：
 
 1. **右上角常驻「迷你状态胶囊」**：平时只在屏幕角落悬浮一条半透明深色小胶囊，实时显示你当前头顶正在展示的气泡文字（不用找镜子也能随时用余光确认头顶状态！支持任意拖拽保存位置）。
 2. **`Alt + Q` 极速呼出打字 → 回车自动归还游戏焦点**：在 VRChat 走路时随时按 **`Alt + Q`** → 屏幕正下方弹出半透明输入条并自动聚焦 → 敲字时游戏内头顶同步浮现 `• • •` 输入动画 → **按下 `Enter` 发送的瞬间，输入条自动隐藏并把鼠标键盘焦点无缝归还给 VRChat**，`WASD` 继续走路毫不卡顿！
@@ -69,6 +75,7 @@
 
 ## 核心特性
 
+- **中英双语一键切换（`🌐 EN` / `🌐 中文`）**：桌面悬浮窗与 Web 控制台均支持一键即时切换中英文界面并持久化保存。
 - **零第三方依赖 · 无黑框静默启动**：纯标准库实现 OSC 1.0 二进制协议，无需 `pip install`。双击 `start_windows.bat` 通过 `pythonw` 无黑框静默启动，任务栏干干净净。
 - **聊天优先驻留 + 双行融合防顶替**：发聊天消息后自动驻留（默认 12 秒），第 1 行保留你的聊天话语，第 2 行静默刷新当前音乐与时间；且后台轮播强制静音（`notify=False`），绝不在房间频繁制造提示音噪音。
 - **自动桌面听歌识别 & 隐私安全切屏感知**：
@@ -116,7 +123,7 @@ vrc-mutebox/
 ## 开发与测试
 
 ```bash
-# 运行全部 21 项测试，涵盖 OSC、短语编辑、设置保存可见性、热键冲突、原子配置、速率缓冲与 Web 安全校验
+# 运行全部 24 项测试，涵盖 OSC、短语编辑、中英双语、Windows SMTC 听歌识别、设置保存可见性、热键冲突与安全校验
 python -m unittest discover -s tests -v
 
 # 打包便携版发布压缩包到 dist/

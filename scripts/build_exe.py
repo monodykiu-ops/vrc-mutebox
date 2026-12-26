@@ -106,7 +106,7 @@ def main() -> int:
     zip_bundle = os.path.join(dist_dir, "VRC-MuteBox-Windows-x64.zip")
     with zipfile.ZipFile(zip_bundle, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.write(exe_path, arcname="VRC-MuteBox/VRC-MuteBox.exe")
-        for doc in ("README.md", "CHANGELOG.md", "LICENSE"):
+        for doc in ("README.md", "README_EN.md", "CHANGELOG.md", "LICENSE"):
             doc_path = os.path.join(ROOT_DIR, doc)
             if os.path.isfile(doc_path):
                 zf.write(doc_path, arcname=f"VRC-MuteBox/{doc}")

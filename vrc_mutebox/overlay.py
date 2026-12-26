@@ -17,6 +17,7 @@ from tkinter import messagebox
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .engine import MuteBoxEngine
+from .i18n import normalize_lang, t
 from .paths import get_resource_dir
 
 # Win32 Constants
@@ -284,6 +285,8 @@ class MuteBoxOverlayApp:
         self._active_tab: str = "phrases"  # 'phrases' | 'settings'
         self._typing_after_id: Optional[str] = None
         self._drag_offset: Tuple[int, int] = (0, 0)
+        self._settings_labels: List[Tuple[tk.Label, str]] = []
+        self._failed_hotkeys: List[str] = []
 
         self._screen_w = self.root.winfo_screenwidth()
         self._screen_h = self.root.winfo_screenheight()
@@ -302,6 +305,12 @@ class MuteBoxOverlayApp:
         self._ui_cache = {}
         self._apply_opacity()
         self._refresh_ui_loop()
+
+    def _lang(self) -> str:
+        return normalize_lang(self.engine.config.get("language", "zh"))
+
+    def _t(self, key: str, **kwargs: Any) -> str:
+        return t(self._lang(), key, **kwargs)
 
     def _get_virtual_screen_bounds(self) -> Tuple[int, int, int, int]:
         if sys.platform == "win32":
@@ -347,7 +356,7 @@ class MuteBoxOverlayApp:
 
         self.pill_text = tk.Label(
             inner,
-            text="VRC-MuteBox 就绪",
+            text=self._t("pill_ready"),
             fg=TEXT_MAIN,
             bg=BG_DARK,
             anchor="w",
@@ -378,7 +387,7 @@ class MuteBoxOverlayApp:
 
         self.btn_drawer_toggle = tk.Label(
             inner,
-            text="⚙ 面板",
+            text=self._t("pill_panel"),
             fg=TEXT_MUTED,
             bg=BG_BTN,
             padx=7,
@@ -480,9 +489,9 @@ class MuteBoxOverlayApp:
         )
         self.chat_counter_lbl.pack(side="left")
 
-        btn_send = tk.Label(
+        self.btn_chat_send = tk.Label(
             top_row,
-            text="发送 ↵",
+            text=self._t("chat_send"),
             fg="#ffffff",
             bg=ACCENT_BLUE,
             padx=12,
@@ -490,8 +499,8 @@ class MuteBoxOverlayApp:
             font=("Microsoft YaHei UI", 9, "bold"),
             cursor="hand2",
         )
-        btn_send.pack(side="right")
-        btn_send.bind("<Button-1>", self._on_chat_submit)
+        self.btn_chat_send.pack(side="right")
+        self.btn_chat_send.bind("<Button-1>", self._on_chat_submit)
 
         # Bottom Kaomoji + Hint Row
         bot_row = tk.Frame(wrap, bg=BG_DARK)
@@ -513,9 +522,9 @@ class MuteBoxOverlayApp:
             kb.bind("<Enter>", lambda _e, w=kb: w.configure(fg=TEXT_MAIN, bg=BG_BTN_HOVER))
             kb.bind("<Leave>", lambda _e, w=kb: w.configure(fg=TEXT_MUTED, bg=BG_BTN))
 
-        btn_clr = tk.Label(
+        self.btn_chat_clear = tk.Label(
             bot_row,
-            text="清空气泡",
+            text=self._t("chat_clear"),
             fg="#fca5a5",
             bg="#3b181e",
             padx=7,
@@ -523,16 +532,17 @@ class MuteBoxOverlayApp:
             font=("Microsoft YaHei UI", 8),
             cursor="hand2",
         )
-        btn_clr.pack(side="right")
-        btn_clr.bind("<Button-1>", lambda _e: self._clear_and_return())
+        self.btn_chat_clear.pack(side="right")
+        self.btn_chat_clear.bind("<Button-1>", lambda _e: self._clear_and_return())
 
-        tk.Label(
+        self.lbl_chat_hint = tk.Label(
             bot_row,
-            text="Enter 发送回游戏 · Esc 取消",
+            text=self._t("chat_hint"),
             fg=TEXT_DIM,
             bg=BG_DARK,
             font=("Microsoft YaHei UI", 8),
-        ).pack(side="right", padx=8)
+        )
+        self.lbl_chat_hint.pack(side="right", padx=8)
 
     def _insert_kaomoji(self, kao: str) -> None:
         cur = self.chat_var.get()
@@ -677,18 +687,31 @@ class MuteBoxOverlayApp:
         self.btn_t_sfx.pack(side="left", padx=(0, 5))
         self.btn_t_sfx.bind("<Button-1>", lambda _e: self._toggle_sfx())
 
-        btn_t_clear = tk.Label(
+        self.btn_t_clear = tk.Label(
             top_toggles,
-            text="🧹 清空",
+            text=self._t("drawer_clear"),
             fg="#fca5a5",
             bg="#3b181e",
-            padx=8,
+            padx=7,
             pady=4,
             font=("Microsoft YaHei UI", 8, "bold"),
             cursor="hand2",
         )
-        btn_t_clear.pack(side="right")
-        btn_t_clear.bind("<Button-1>", lambda _e: self.engine.clear_bubble())
+        self.btn_t_clear.pack(side="right")
+        self.btn_t_clear.bind("<Button-1>", lambda _e: self.engine.clear_bubble())
+
+        self.btn_t_lang = tk.Label(
+            top_toggles,
+            text=self._t("lang_toggle"),
+            fg=ACCENT_CYAN,
+            bg=BG_BTN,
+            padx=7,
+            pady=4,
+            font=("Microsoft YaHei UI", 8, "bold"),
+            cursor="hand2",
+        )
+        self.btn_t_lang.pack(side="right", padx=(0, 4))
+        self.btn_t_lang.bind("<Button-1>", lambda _e: self._toggle_language())
 
         # Sub-Tab Switcher
         tab_bar = tk.Frame(self.drawer_body, bg=BG_CARD)
@@ -696,7 +719,7 @@ class MuteBoxOverlayApp:
 
         self.tab_btn_phrases = tk.Label(
             tab_bar,
-            text="⚡ 快捷短语 (Alt+1~8)",
+            text=self._t("tab_phrases"),
             fg=ACCENT_CYAN,
             bg=BG_BTN,
             pady=5,
@@ -708,7 +731,7 @@ class MuteBoxOverlayApp:
 
         self.tab_btn_settings = tk.Label(
             tab_bar,
-            text="⚙ 轮播与热键设置",
+            text=self._t("tab_settings"),
             fg=TEXT_MUTED,
             bg=BG_CARD,
             pady=5,
@@ -804,9 +827,9 @@ class MuteBoxOverlayApp:
         self.new_p_text.pack(side="left", fill="x", expand=True, padx=(0, 4), ipady=3)
         self.new_p_text.insert(0, "非常感谢！！(≧▽≦)/")
 
-        btn_add_p = tk.Label(
+        self.btn_add_p = tk.Label(
             add_box,
-            text="+ 添加",
+            text=self._t("phrase_add"),
             fg="#022c22",
             bg=ACCENT_CYAN,
             padx=8,
@@ -814,15 +837,15 @@ class MuteBoxOverlayApp:
             font=("Microsoft YaHei UI", 8, "bold"),
             cursor="hand2",
         )
-        btn_add_p.pack(side="right")
-        btn_add_p.bind("<Button-1>", lambda _e: self._add_phrase())
+        self.btn_add_p.pack(side="right")
+        self.btn_add_p.bind("<Button-1>", lambda _e: self._add_phrase())
 
         # Panel 2: Settings Form (pinned Save button at bottom + scrollable fields above)
         self.panel_settings = tk.Frame(self.drawer_body, bg=BG_DARK)
 
         self.btn_save_cfg = tk.Label(
             self.panel_settings,
-            text="💾 保存设置并立即生效",
+            text=self._t("settings_save"),
             fg="#ffffff",
             bg=ACCENT_BLUE,
             pady=7,
@@ -858,12 +881,13 @@ class MuteBoxOverlayApp:
         self.settings_canvas.bind("<MouseWheel>", self._on_settings_mousewheel)
         self.settings_container.bind("<MouseWheel>", self._on_settings_mousewheel)
 
-        def make_field(parent: tk.Misc, label_txt: str) -> tk.Entry:
+        def make_field(parent: tk.Misc, label_key: str) -> tk.Entry:
             lbl = tk.Label(
-                parent, text=label_txt, fg=TEXT_MUTED, bg=BG_DARK, anchor="w", font=("Microsoft YaHei UI", 8)
+                parent, text=self._t(label_key), fg=TEXT_MUTED, bg=BG_DARK, anchor="w", font=("Microsoft YaHei UI", 8)
             )
             lbl.pack(fill="x", pady=(4, 1))
             lbl.bind("<MouseWheel>", self._on_settings_mousewheel)
+            self._settings_labels.append((lbl, label_key))
             ent = tk.Entry(
                 parent,
                 bg=BG_INPUT,
@@ -883,18 +907,18 @@ class MuteBoxOverlayApp:
         row_hk.pack(fill="x", pady=(2, 2))
         col_hk1 = tk.Frame(row_hk, bg=BG_DARK)
         col_hk1.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        self.ent_hotkey = make_field(col_hk1, "呼出打字快捷键 (如 Alt+Q / F8)")
+        self.ent_hotkey = make_field(col_hk1, "settings_hotkey")
 
         col_hk2 = tk.Frame(row_hk, bg=BG_DARK)
         col_hk2.pack(side="left", fill="x", expand=True)
-        self.ent_opacity = make_field(col_hk2, "悬浮窗透明度 (0.60 ~ 1.0)")
+        self.ent_opacity = make_field(col_hk2, "settings_opacity")
 
-        self.ent_custom = make_field(self.settings_container, "常驻签名 {custom}")
-        self.ent_music = make_field(self.settings_container, "手动覆盖歌名 (留空自动抓网易云/QQ/Spotify)")
+        self.ent_custom = make_field(self.settings_container, "settings_custom")
+        self.ent_music = make_field(self.settings_container, "settings_music")
 
         tpl_lbl = tk.Label(
             self.settings_container,
-            text="轮播模板 (每行一条，支持 {custom} {music} {time} {focus})",
+            text=self._t("settings_templates"),
             fg=TEXT_MUTED,
             bg=BG_DARK,
             anchor="w",
@@ -902,6 +926,7 @@ class MuteBoxOverlayApp:
         )
         tpl_lbl.pack(fill="x", pady=(5, 1))
         tpl_lbl.bind("<MouseWheel>", self._on_settings_mousewheel)
+        self._settings_labels.append((tpl_lbl, "settings_templates"))
 
         self.txt_templates = tk.Text(
             self.settings_container,
@@ -920,18 +945,18 @@ class MuteBoxOverlayApp:
         row_nums.pack(fill="x", pady=(2, 2))
         c1 = tk.Frame(row_nums, bg=BG_DARK)
         c1.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        self.ent_interval = make_field(c1, "轮播间隔 (秒 ≥4)")
+        self.ent_interval = make_field(c1, "settings_interval")
 
         c2 = tk.Frame(row_nums, bg=BG_DARK)
         c2.pack(side="left", fill="x", expand=True)
-        self.ent_hold = make_field(c2, "聊天驻留时长 (秒)")
+        self.ent_hold = make_field(c2, "settings_hold")
 
-        self.ent_afk_msg = make_field(self.settings_container, "AFK 挂机文案 (支持 {afk_duration})")
+        self.ent_afk_msg = make_field(self.settings_container, "settings_afk_msg")
 
         self.var_hybrid = tk.BooleanVar(value=True)
-        chk_hyb = tk.Checkbutton(
+        self.chk_hyb = tk.Checkbutton(
             self.settings_container,
-            text="双行融合模式（发聊天时第 2 行保留音乐/状态）",
+            text=self._t("settings_hybrid"),
             variable=self.var_hybrid,
             fg=TEXT_MUTED,
             bg=BG_DARK,
@@ -940,8 +965,8 @@ class MuteBoxOverlayApp:
             activeforeground=TEXT_MAIN,
             font=("Microsoft YaHei UI", 8),
         )
-        chk_hyb.pack(anchor="w", pady=(5, 4))
-        chk_hyb.bind("<MouseWheel>", self._on_settings_mousewheel)
+        self.chk_hyb.pack(anchor="w", pady=(5, 4))
+        self.chk_hyb.bind("<MouseWheel>", self._on_settings_mousewheel)
 
         self._populate_settings_form()
         self._rebuild_phrase_buttons()
@@ -1022,6 +1047,7 @@ class MuteBoxOverlayApp:
                 self._on_settings_frame_configure()
 
     def _sync_hotkey_status_ui(self, failed_hotkeys: List[str]) -> None:
+        self._failed_hotkeys = list(failed_hotkeys)
         hk_label = str(self.engine.config.get("chatHotkey", "Alt+Q"))
         chat_conflict = any(f.upper() == hk_label.upper() for f in failed_hotkeys)
         if chat_conflict:
@@ -1031,7 +1057,7 @@ class MuteBoxOverlayApp:
 
         if failed_hotkeys:
             self.hotkey_warn_lbl.configure(
-                text=f"⚠ 热键被其他软件占用: {', '.join(failed_hotkeys)}（可在设置更换）"
+                text=self._t("hotkey_conflict_banner", keys=", ".join(failed_hotkeys))
             )
             if not self.hotkey_warn_lbl.winfo_ismapped():
                 self.hotkey_warn_lbl.pack(
@@ -1040,6 +1066,30 @@ class MuteBoxOverlayApp:
         else:
             if self.hotkey_warn_lbl.winfo_ismapped():
                 self.hotkey_warn_lbl.pack_forget()
+
+    def _toggle_language(self) -> None:
+        next_lang = "en" if self._lang() == "zh" else "zh"
+        self.engine.update_config({"language": next_lang})
+        self._apply_language()
+
+    def _apply_language(self) -> None:
+        self.btn_drawer_toggle.configure(text=self._t("pill_panel"))
+        self.btn_chat_send.configure(text=self._t("chat_send"))
+        self.btn_chat_clear.configure(text=self._t("chat_clear"))
+        self.lbl_chat_hint.configure(text=self._t("chat_hint"))
+        self.btn_t_clear.configure(text=self._t("drawer_clear"))
+        self.btn_t_lang.configure(text=self._t("lang_toggle"))
+        self.tab_btn_phrases.configure(text=self._t("tab_phrases"))
+        self.tab_btn_settings.configure(text=self._t("tab_settings"))
+        self.btn_add_p.configure(text=self._t("phrase_add"))
+        for lbl, key in self._settings_labels:
+            lbl.configure(text=self._t(key))
+        self.chk_hyb.configure(text=self._t("settings_hybrid"))
+        self.btn_save_cfg.configure(text=self._t("settings_save"), bg=ACCENT_BLUE)
+        self._sync_hotkey_status_ui(self._failed_hotkeys)
+        self._rebuild_phrase_buttons()
+        self._ui_cache.clear()
+        self._refresh_ui_once()
 
     def _on_phrases_frame_configure(self, _event: Optional[tk.Event] = None) -> None:
         self.phrases_canvas.configure(scrollregion=self.phrases_canvas.bbox("all"))
@@ -1085,7 +1135,7 @@ class MuteBoxOverlayApp:
             hk_prefix = f"[{idx + 1}] " if idx < 8 else ""
             title_lbl = tk.Label(
                 cell,
-                text=hk_prefix + item.get("label", "短语"),
+                text=hk_prefix + item.get("label", self._t("phrase_default_label")),
                 fg="#e0f2fe",
                 bg=BG_BTN,
                 anchor="w",
@@ -1116,7 +1166,7 @@ class MuteBoxOverlayApp:
                 cursor="hand2",
             )
             del_btn.place(relx=1.0, rely=0.0, anchor="ne")
-            edit_btn = tk.Label(cell, text="编辑", fg=ACCENT_CYAN, bg=BG_BTN,
+            edit_btn = tk.Label(cell, text=self._t("phrase_edit"), fg=ACCENT_CYAN, bg=BG_BTN,
                                 font=("Microsoft YaHei UI", 8), cursor="hand2")
             edit_btn.place(relx=1.0, x=-20, rely=0.0, anchor="ne")
             edit_btn.bind("<Button-1>", lambda _e, i=idx: self._edit_phrase(i))
@@ -1140,11 +1190,11 @@ class MuteBoxOverlayApp:
         phrase_id = original.get("id")
 
         dialog = tk.Toplevel(self.drawer_win, bg=BG_DARK, padx=16, pady=12)
-        dialog.title("编辑快捷短语" + (f" · Alt+{index + 1}" if index < 8 else ""))
+        dialog.title(self._t("edit_dialog_title") + (f" · Alt+{index + 1}" if index < 8 else ""))
         dialog.transient(self.drawer_win)
         dialog.attributes("-topmost", True)
 
-        tk.Label(dialog, text="按钮名称", fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w")
+        tk.Label(dialog, text=self._t("edit_field_label"), fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w")
         label_field = tk.Entry(
             dialog,
             width=40,
@@ -1158,7 +1208,7 @@ class MuteBoxOverlayApp:
 
         msg_header = tk.Frame(dialog, bg=BG_DARK)
         msg_header.pack(fill="x")
-        tk.Label(msg_header, text="发送内容（Shift+Enter 换行）", fg=TEXT_MUTED, bg=BG_DARK).pack(
+        tk.Label(msg_header, text=self._t("edit_field_text"), fg=TEXT_MUTED, bg=BG_DARK).pack(
             side="left"
         )
         counter_lbl = tk.Label(msg_header, text="0/144", fg=TEXT_DIM, bg=BG_DARK, font=("Consolas", 9))
@@ -1195,7 +1245,11 @@ class MuteBoxOverlayApp:
             label = label_field.get().strip()
             text = text_field.get("1.0", "end-1c").strip()
             if not label or not text:
-                messagebox.showwarning("编辑快捷短语", "名称和内容不能为空", parent=dialog)
+                messagebox.showwarning(
+                    self._t("edit_dialog_title"),
+                    self._t("edit_empty_error"),
+                    parent=dialog,
+                )
                 return "break"
             if len(text) > 144:
                 text = text[:144]
@@ -1211,9 +1265,9 @@ class MuteBoxOverlayApp:
             dialog.destroy()
             return "break"
 
-        tk.Button(dialog, text="保存", command=save, bg=ACCENT_BLUE, fg="white",
+        tk.Button(dialog, text=self._t("btn_save"), command=save, bg=ACCENT_BLUE, fg="white",
                   width=9).pack(side="right")
-        tk.Button(dialog, text="取消", command=dialog.destroy, bg=BG_BTN,
+        tk.Button(dialog, text=self._t("btn_cancel"), command=dialog.destroy, bg=BG_BTN,
                   fg=TEXT_MAIN, width=9).pack(side="right", padx=8)
         dialog.bind("<Escape>", lambda _: dialog.destroy())
         label_field.bind("<Return>", save)
@@ -1268,7 +1322,10 @@ class MuteBoxOverlayApp:
         try:
             parse_hotkey_spec(hk_raw)
         except ValueError as err:
-            messagebox.showwarning("快捷键格式错误", f"{err}\n示例格式: Alt+Q, F8, Ctrl+Space")
+            messagebox.showwarning(
+                self._t("warn_hotkey_format_title"),
+                self._t("warn_hotkey_format_body", err=err),
+            )
             return
 
         try:
@@ -1313,14 +1370,13 @@ class MuteBoxOverlayApp:
         self._apply_opacity()
         if failed_hotkeys:
             messagebox.showwarning(
-                "快捷键冲突",
-                f"以下全局快捷键已被其他程序占用，注册失败：\n{', '.join(failed_hotkeys)}\n\n"
-                "建议更换其他快捷键（如 F8 / Ctrl+Alt+Q）。",
+                self._t("warn_hotkey_conflict_title"),
+                self._t("warn_hotkey_conflict_body", keys=", ".join(failed_hotkeys)),
                 parent=self.drawer_win,
             )
-        self.btn_save_cfg.configure(text="✅ 已保存生效！", bg=ACCENT_GREEN)
+        self.btn_save_cfg.configure(text=self._t("settings_saved"), bg=ACCENT_GREEN)
         self.root.after(
-            1400, lambda: self.btn_save_cfg.configure(text="💾 保存设置并立即生效", bg=ACCENT_BLUE)
+            1400, lambda: self.btn_save_cfg.configure(text=self._t("settings_save"), bg=ACCENT_BLUE)
         )
 
     def _apply_opacity(self) -> None:
@@ -1364,7 +1420,7 @@ class MuteBoxOverlayApp:
             widget.configure(**options)
             self._ui_cache[widget] = options
 
-    def _refresh_ui_loop(self) -> None:
+    def _refresh_ui_once(self) -> None:
         st = self.engine.get_state()
         cfg = st["config"]
         rt = st["runtime"]
@@ -1379,29 +1435,35 @@ class MuteBoxOverlayApp:
 
         bubble_one_line = (rt.get("currentBubble") or "").replace("\n", " · ").strip()
         if not bubble_one_line:
-            bubble_one_line = f"按 {cfg.get('chatHotkey', 'Alt+Q')} 极速打字上屏"
+            bubble_one_line = self._t("pill_idle_hint", hotkey=cfg.get("chatHotkey", "Alt+Q"))
         if len(bubble_one_line) > 25:
             bubble_one_line = bubble_one_line[:24] + "…"
         self._update_widget(self.pill_text, text=bubble_one_line)
 
         # Update Drawer buttons if open
         if self._drawer_open:
-            self._update_widget(self.btn_t_ticker,
-                text="🎵 轮播: 开" if cfg.get("tickerEnabled") else "🎵 轮播: 关",
+            self._update_widget(
+                self.btn_t_ticker,
+                text=self._t("drawer_ticker_on") if cfg.get("tickerEnabled") else self._t("drawer_ticker_off"),
                 fg="#022c22" if cfg.get("tickerEnabled") else TEXT_MUTED,
                 bg=ACCENT_GREEN if cfg.get("tickerEnabled") else BG_BTN,
             )
-            self._update_widget(self.btn_t_afk,
-                text="💤 AFK: 开" if cfg.get("afkEnabled") else "💤 AFK: 关",
+            self._update_widget(
+                self.btn_t_afk,
+                text=self._t("drawer_afk_on") if cfg.get("afkEnabled") else self._t("drawer_afk_off"),
                 fg="#022c22" if cfg.get("afkEnabled") else TEXT_MUTED,
                 bg=ACCENT_AMBER if cfg.get("afkEnabled") else BG_BTN,
             )
-            self._update_widget(self.btn_t_sfx,
-                text="🔔 提示音: 开" if cfg.get("notifySoundOnChat") else "🔕 提示音: 关",
+            self._update_widget(
+                self.btn_t_sfx,
+                text=self._t("drawer_sfx_on") if cfg.get("notifySoundOnChat") else self._t("drawer_sfx_off"),
                 fg=TEXT_MAIN if cfg.get("notifySoundOnChat") else TEXT_DIM,
             )
-            music_now = rt.get("detectedMusic") or cfg.get("manualMusic") or "未检测到桌面音乐播放器"
+            music_now = rt.get("detectedMusic") or cfg.get("manualMusic") or self._t("music_none")
             self._update_widget(self.music_status_lbl, text=f"🎵 {music_now}")
+
+    def _refresh_ui_loop(self) -> None:
+        self._refresh_ui_once()
 
         # Keep topmost asserted gently so borderless games don't cover the pill
         try:
@@ -1452,13 +1514,14 @@ def run_overlay(engine: MuteBoxEngine) -> int:
     mutex = acquire_single_instance_mutex()
     if mutex is None:
         hk_label = str(engine.config.get("chatHotkey", "Alt+Q"))
+        lang = normalize_lang(engine.config.get("language", "zh"))
         engine.stop()
         enable_high_dpi()
         tmp = tk.Tk()
         tmp.withdraw()
         messagebox.showinfo(
-            "VRC-MuteBox 已在运行",
-            f"VRC-MuteBox 悬浮窗已经在屏幕右上角运行啦！\n直接按 {hk_label} 即可呼出打字条。",
+            t(lang, "already_running_title"),
+            t(lang, "already_running_body", hotkey=hk_label),
         )
         tmp.destroy()
         return 0
